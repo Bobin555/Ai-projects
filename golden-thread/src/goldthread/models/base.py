@@ -55,7 +55,8 @@ class RawStructured:
 
 class Connector(Protocol):
     provider: str
-    hosted: bool
+    hosted: bool  # the model runs outside the user's network: offline packs refuse it
+    billed: bool  # calls cost money per token: the budget guard checks and prices them
     fallback: bool  # the provider may retry on another model, so a call can cost more than one attempt
 
     def estimate_input_tokens(self, spec: ModelSpec, prompt: Prompt) -> int: ...

@@ -113,6 +113,25 @@ net, and update `prices.yaml` when prices change. Run one paid command at a time
 budget but each checks it on its own. An extraction chunk the model cut short is not counted as extracted;
 `extract --resume RUN_ID` retries just those chunks.
 
+## Running model steps in a Claude Code session
+
+A job in `pack.yaml` can use `provider: session` instead of `claude`. Then no API key is needed: for each model call
+the engine writes `<call id>.request.json` into `data/<pack>/exchange/` and stops with exit code 4, saying how many
+requests are waiting and how to resume. A Claude Code session answers each request by writing
+`<call id>.response.json` beside it. The request says what to write: for answers, text blocks with citations (a
+passage address and words copied exactly from it); for extraction, the records object the request's schema
+describes.
+
+Then resume:
+- `extract --resume RUN_ID` imports the answers and carries on;
+- `test --resume RUN_ID` does the same for test questions;
+- for `ask`, run the same question again.
+
+Answers go through exactly the same quote checks, flags and audit as API answers. Session calls cost nothing per token
+and the budget guard ignores them; they count against your Claude plan instead. `test` doesn't grade answers in
+session runs, because the session would be grading its own answers. Offline (sensitive) packs refuse the session
+provider, because the session runs in Anthropic's cloud.
+
 ## Offline packs
 
 `offline: true` in `pack.yaml` means: hosted providers are refused, `fetch` is disabled, documents are read from

@@ -31,7 +31,8 @@ class PackError(Exception):
     """A pack is missing a file or fails validation."""
 
 
-HOSTED_PROVIDERS = {"claude"}
+HOSTED_PROVIDERS = {"claude", "session"}  # run outside the user's network: offline packs refuse them
+BILLED_PROVIDERS = {"claude"}  # charged per token: need a price and the budget guard
 LOCAL_PROVIDERS = {"fake"}
 ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 

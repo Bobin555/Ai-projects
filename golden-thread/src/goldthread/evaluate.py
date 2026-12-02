@@ -13,6 +13,7 @@ from goldthread.audit import AuditLog
 from goldthread.budget import BudgetExceeded, BudgetGuard
 from goldthread.config import Pack, pack_version
 from goldthread.models.base import Connector, Prompt
+from goldthread.models.session import AwaitingResponse
 from goldthread.search import search
 from goldthread.store import Store
 from goldthread.verifier import verify_quote
@@ -81,11 +82,11 @@ def _load_results(pack: Pack, run_id: str, version: str) -> list[CaseResult]:
 def _judge(pack: Pack, connector: Connector, guard: BudgetGuard, question: str, expected: str, answer: str) -> str:
     spec = pack.models["judge"]
     prompt = Prompt(JUDGE_SYSTEM, f"QUESTION: {question}\nEXPECTED: {expected}\nANSWER: {answer}", schema=JUDGE_SCHEMA)
-    guard.check("judge", spec.model, connector.hosted, connector.estimate_input_tokens(spec, prompt), spec.max_tokens,
+    guard.check("judge", spec.model, connector.billed, connector.estimate_input_tokens(spec, prompt), spec.max_tokens,
                 fallback=connector.fallback)
     started = time.monotonic()
     raw = connector.structured(spec, prompt)
-    guard.record("judge", spec.model, raw.served_by, connector.hosted, raw.usage, raw.fallback,
+    guard.record("judge", spec.model, raw.served_by, connector.billed, raw.usage, raw.fallback,
                  time.monotonic() - started, iterations=raw.iterations)
     return str(raw.data.get("verdict", "")) if raw.data else raw.stop_reason
 
@@ -117,6 +118,8 @@ def run_eval(pack: Pack, store: Store, aliases: AliasTable, connectors: Mapping[
         report.results = _load_results(pack, run_id, report.pack_version)
     done = {r.id for r in report.results}
     order = {case.id: i for i, case in enumerate(pack.tests)}
+    waiting: list[str] = []
+    self_graded = getattr(connectors["judge"], "provider", "") == "session"  # it would grade its own answers
 
     for i, case in enumerate(pack.tests):
         if case.id in done:
@@ -128,12 +131,16 @@ def run_eval(pack: Pack, store: Store, aliases: AliasTable, connectors: Mapping[
             citations = [c for s in answer.statements for c in s.citations]
             judge = ""
             if case.status == "approved" and case.expected_point and answer.kind == "answer":
-                judge = _judge(pack, connectors["judge"], guard, case.question, case.expected_point,
-                               " ".join(s.text for s in answer.statements))
+                judge = "not judged" if self_graded else _judge(pack, connectors["judge"], guard, case.question,
+                                                                 case.expected_point,
+                                                                 " ".join(s.text for s in answer.statements))
         except BudgetExceeded as exc:
             report.stopped = f"budget: {exc.limit} limit"
             report.remaining = [c.id for c in pack.tests[i:] if c.id not in done]
             break
+        except AwaitingResponse:  # the request is written; no result until its answer exists
+            waiting.append(case.id)
+            continue
         sources = case.expected_sources
         report.results.append(CaseResult(
             id=case.id, status=case.status, answer_kind=answer.kind,
@@ -147,6 +154,8 @@ def run_eval(pack: Pack, store: Store, aliases: AliasTable, connectors: Mapping[
         report.results.sort(key=lambda r: order.get(r.id, len(order)))
         _save_json(pack, report)
 
+    if waiting and report.stopped is None:
+        report.stopped, report.remaining = f"waiting for {len(waiting)} answers", waiting
     report.metrics = _metrics(report.results)
     report.passed = (report.stopped is None and bool(report.metrics)
                      and all(report.metrics[k] >= v for k, v in SUCCESS_THRESHOLDS.items()))

@@ -22,6 +22,7 @@ from goldthread.fetch import OfflineError, fetch_pack
 from goldthread.ingest import ingest_pack
 from goldthread.linker import link_records
 from goldthread.models import get_connector
+from goldthread.models.session import AwaitingResponse
 from goldthread.netguard import NetworkBlocked, no_network
 from goldthread.render import render_answer_html, render_answer_md
 from goldthread.review import export_review, import_review
@@ -29,7 +30,7 @@ from goldthread.search import search
 from goldthread.store import Store
 from goldthread.trace import render_trace_md, trace
 
-EXIT_OK, EXIT_ERROR, EXIT_BUDGET = 0, 1, 3
+EXIT_OK, EXIT_ERROR, EXIT_BUDGET, EXIT_WAITING = 0, 1, 3, 4
 
 
 def new_run_id() -> str:
@@ -92,6 +93,13 @@ def _budget_stop(ctx: Context, command: str, stopped: str, run_id: str, remainin
     return EXIT_BUDGET
 
 
+def _waiting(ctx: Context, command: str, run_id: str, waiting: Sequence[str]) -> int:
+    print(f"{len(waiting)} request(s) waiting for answers in {ctx.pack.data_dir / 'exchange'}. Write each "
+          f"<call id>.response.json beside its request, then run: goldthread --pack {ctx.pack.root} {command} "
+          f"--resume {run_id}", file=sys.stderr)
+    return EXIT_WAITING
+
+
 def cmd_fetch(ctx: Context, args) -> int:
     report = fetch_pack(ctx.pack)
     for label, items in (("downloaded", report.downloaded), ("checksums recorded", report.recorded_checksums),
@@ -136,6 +144,8 @@ def cmd_extract(ctx: Context, args) -> int:
     ctx.cost(report.run_id)
     if report.stopped:
         return _budget_stop(ctx, "extract", report.stopped, report.run_id, report.remaining_chunks)
+    if report.waiting:
+        return _waiting(ctx, "extract", report.run_id, report.waiting)
     if report.failed_chunks:
         print(f"{len(report.failed_chunks)} chunk(s) failed and count as not extracted. Retry just those with: "
               f"goldthread --pack {ctx.pack.root} extract --resume {report.run_id}")
@@ -170,6 +180,11 @@ def cmd_ask(ctx: Context, args) -> int:
     try:
         answer = ask(ctx.pack, ctx.store, ctx.aliases, ctx.connector("answer"), ctx.pack.models["answer"],
                      ctx.guard(run_id), ctx.audit, args.question, run_id)
+    except AwaitingResponse as exc:
+        call = exc.request.name.removesuffix(".request.json")
+        print(f"Waiting for an answer: {exc.request}. Write {call}.response.json beside it, then run the same ask "
+              "again.", file=sys.stderr)
+        return EXIT_WAITING
     except BudgetExceeded as exc:
         print(f"Stopped: {exc}. No model call was made.", file=sys.stderr)
         print("Raise the limit in pack.yaml, or wait for next month's budget, then ask again.", file=sys.stderr)
@@ -215,6 +230,8 @@ def cmd_test(ctx: Context, args) -> int:
     print(render_eval_report_md(report))
     print(f"Report written to {md_path} and {json_path}")
     ctx.cost(report.run_id)
+    if report.stopped and report.stopped.startswith("waiting"):
+        return _waiting(ctx, "test", report.run_id, report.remaining)
     if report.stopped:
         return _budget_stop(ctx, "test", report.stopped, report.run_id, report.remaining)
     return EXIT_OK if report.passed else EXIT_ERROR

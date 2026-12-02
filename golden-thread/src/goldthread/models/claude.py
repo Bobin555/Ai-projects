@@ -24,6 +24,7 @@ def _iterations(raw, requested_model: str) -> Iterations:
 class ClaudeConnector:
     provider = "claude"
     hosted = True
+    billed = True
     fallback = True  # requests are sent with fallbacks="default"
 
     def __init__(self, client=None):

@@ -25,6 +25,10 @@ def _line_after(label: str, text: str) -> str:
 class FakeConnector:
     fallback = False
 
+    @property
+    def billed(self) -> bool:  # tests mark the fake hosted when it stands in for a paid model
+        return self.hosted
+
     def __init__(self, script: Mapping[str, object] | None = None,
                  extractions: Mapping[str, list[dict]] | None = None,
                  hosted: bool = False, provider: str = "fake"):

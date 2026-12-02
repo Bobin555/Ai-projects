@@ -9,7 +9,7 @@ from typing import Callable, Mapping
 
 import yaml
 
-from goldthread.config import HOSTED_PROVIDERS, Pack, PackError
+from goldthread.config import BILLED_PROVIDERS, Pack, PackError
 from goldthread.core import Budget, Usage
 
 PRICES_PATH = Path(__file__).with_name("prices.yaml")
@@ -170,7 +170,7 @@ class BudgetGuard:
 
 def validate_prices(pack: Pack, prices: PriceTable) -> None:
     for spec in pack.models.values():
-        if spec.provider in HOSTED_PROVIDERS and prices.get(spec.model) is None:
+        if spec.provider in BILLED_PROVIDERS and prices.get(spec.model) is None:
             raise PackError(f"no price for model '{spec.model}'")
 
 

@@ -97,11 +97,11 @@ def ask(pack: Pack, store: Store, aliases: AliasTable, connector: Connector, spe
     else:
         prompt = Prompt(answer_system(pack), question, tuple(h.passage for h in hits),
                         {h.passage.address: _title(store, h.passage) for h in hits})
-        guard.check("answer", spec.model, connector.hosted, connector.estimate_input_tokens(spec, prompt),
+        guard.check("answer", spec.model, connector.billed, connector.estimate_input_tokens(spec, prompt),
                     spec.max_tokens, fallback=connector.fallback)
         started = time.monotonic()
         raw = connector.answer(spec, prompt)
-        entry = guard.record("answer", spec.model, raw.served_by, connector.hosted, raw.usage, raw.fallback,
+        entry = guard.record("answer", spec.model, raw.served_by, connector.billed, raw.usage, raw.fallback,
                              time.monotonic() - started, iterations=raw.iterations)
         served_by, cost, stop_reason = raw.served_by, entry.cost_usd, raw.stop_reason
         text = "".join(b.text for b in raw.blocks).strip()

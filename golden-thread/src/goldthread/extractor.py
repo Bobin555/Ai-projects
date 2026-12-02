@@ -10,6 +10,7 @@ from goldthread.budget import BudgetExceeded, BudgetGuard
 from goldthread.config import Pack
 from goldthread.core import LayoutRecipe, ModelSpec, Passage, Record
 from goldthread.models.base import Connector, Prompt
+from goldthread.models.session import AwaitingResponse
 from goldthread.records import extraction_schema, missing_required, record_id
 from goldthread.store import Store
 from goldthread.verifier import verify_quote
@@ -44,6 +45,7 @@ class ExtractReport:
     remaining_chunks: list[str] = field(default_factory=list)
     failed_chunks: list[str] = field(default_factory=list)  # "<chunk id>: <stop reason>"; not marked done
     skipped_documents: list[str] = field(default_factory=list)  # "<key>: <reason>" for issued documents not extracted
+    waiting: list[str] = field(default_factory=list)  # chunk ids whose session answer is not written yet
 
 
 def _top_heading(p: Passage) -> str:
@@ -149,15 +151,19 @@ def extract_pack(pack: Pack, store: Store, connector: Connector, spec: ModelSpec
         schema = extraction_schema(pack.schema, recipe.looks_for, [p.address for p in chunk.passages])
         prompt = Prompt(extract_system(recipe), chunk_user_text(chunk, title), chunk.passages, schema=schema)
         try:
-            guard.check("extract", spec.model, connector.hosted, connector.estimate_input_tokens(spec, prompt),
+            guard.check("extract", spec.model, connector.billed, connector.estimate_input_tokens(spec, prompt),
                         spec.max_tokens, fallback=connector.fallback)
         except BudgetExceeded as exc:
             report.stopped = f"budget: {exc.limit} limit"
             report.remaining_chunks = [c.id for c, _, _ in work[i:] if c.id not in done]
             break
         started = time.monotonic()
-        raw = connector.structured(spec, prompt)
-        cost = guard.record("extract", spec.model, raw.served_by, connector.hosted, raw.usage, raw.fallback,
+        try:
+            raw = connector.structured(spec, prompt)
+        except AwaitingResponse:  # the request is written; carry on writing the others
+            report.waiting.append(chunk.id)
+            continue
+        cost = guard.record("extract", spec.model, raw.served_by, connector.billed, raw.usage, raw.fallback,
                             time.monotonic() - started, iterations=raw.iterations).cost_usd
         if raw.stop_reason != "end_turn":
             report.failed_chunks.append(f"{chunk.id}: {raw.stop_reason}")
