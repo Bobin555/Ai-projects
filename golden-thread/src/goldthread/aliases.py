@@ -39,6 +39,9 @@ class AliasTable:
         norm = normalise_term(text)
         return [canon for canon, patterns in self._patterns.items() if any(p.search(norm) for p in patterns)]
 
+    def canonicals(self) -> list[str]:
+        return list(self._groups)
+
     def variants(self, canonical: str) -> list[str]:
         return list(self._groups.get(canonical, []))
 

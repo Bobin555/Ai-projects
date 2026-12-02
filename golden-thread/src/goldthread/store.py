@@ -8,6 +8,10 @@ from typing import Collection, Mapping, Sequence
 
 from goldthread.core import DocumentEntry, Link, Passage, Record
 
+# Porter stemming, so "conclude" finds "concludes" and "PDC" finds "PDCs"
+FTS_TABLE = ("CREATE VIRTUAL TABLE IF NOT EXISTS passages_fts USING fts5 (address UNINDEXED, heading, text, "
+             "tokenize = 'porter unicode61');")
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (
     doc_id TEXT, revision TEXT, title TEXT, layout TEXT, date TEXT,
@@ -19,14 +23,13 @@ CREATE TABLE IF NOT EXISTS passages (
     heading TEXT, text TEXT, kind TEXT
 );
 CREATE INDEX IF NOT EXISTS passages_doc ON passages (doc_id, revision, page, n);
-CREATE VIRTUAL TABLE IF NOT EXISTS passages_fts USING fts5 (address UNINDEXED, heading, text);
 CREATE TABLE IF NOT EXISTS records (
     id TEXT PRIMARY KEY, type TEXT, fields_json TEXT, address TEXT, quote TEXT, status TEXT,
     flags_json TEXT, extracted_by TEXT, run_id TEXT, chunk_id TEXT, reviewed_by TEXT, reviewed_at TEXT
 );
 CREATE TABLE IF NOT EXISTS links (src TEXT, link_type TEXT, dst TEXT, PRIMARY KEY (src, link_type, dst));
 CREATE TABLE IF NOT EXISTS extract_progress (run_id TEXT, chunk_id TEXT, PRIMARY KEY (run_id, chunk_id));
-"""
+""" + FTS_TABLE
 
 _PASSAGE_COLS = "p.address, p.doc_id, p.revision, p.page, p.n, p.heading, p.text, p.kind"
 _DOC_COLS = "doc_id, title, layout, revision, date, status, supersedes, url, sha256"
@@ -38,6 +41,10 @@ class Store:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self.path)
         self.db.executescript(SCHEMA)
+        fts_sql = self.db.execute("SELECT sql FROM sqlite_master WHERE name = 'passages_fts'").fetchone()[0]
+        if "porter" not in fts_sql:  # indexed before stemming: index the passages again
+            self.db.executescript("DROP TABLE passages_fts; " + FTS_TABLE + " INSERT INTO passages_fts "
+                                  "(rowid, address, heading, text) SELECT rowid, address, heading, text FROM passages;")
         self.db.commit()
 
     def close(self) -> None:

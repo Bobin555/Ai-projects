@@ -35,6 +35,14 @@ Under a header row "Criterion | MHTGR-DC Title and Content", the row "16 | Conta
 headed "MHTGR-DC 16", with its text unchanged, so a question about MHTGR-DC 16 finds it. A row with an empty first cell
 continues the labelled row above it, also across a page break.
 
+How search uses this:
+- A passage whose heading ends with an identifier the question cites (a paragraph, a labelled row) comes first.
+- Word forms match: "conclude" finds "concludes".
+- In `aliases.csv`, a document is named by a row whose alias is its doc id.
+- A question that names a document also searches the documents whose alias names contain that name. Naming an
+  evaluation "Safety Evaluation of the TRISO-X Pebble Fuel Qualification Methodology Topical Report" makes a question
+  about the topical report find the evaluation as well.
+
 ## Word documents
 
 A registered document may be a PDF or a Word (.docx) file. `fetch` recognises each by its content and saves it as
