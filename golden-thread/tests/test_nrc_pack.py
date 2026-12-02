@@ -32,3 +32,9 @@ def test_nrc_pack_register_has_confirmed_documents(tmp_path):
     assert keys == {"ML17325A611@rev0", "ML20091L698@rev0", "10CFR50@2026-11-19", "ML24047A310@rev3",
                     "ML24284A012@final", "ML21246A289@rev2", "ML22327A201@final", "ML25071A402@rev2",
                     "ML25094A140@final", "ML26295A007@final"}
+
+
+def test_nrc_pack_reader_settings(tmp_path):
+    pack = load_pack(PACK, data_root=tmp_path)
+    assert pack.table_labels[0].first_header == "Criterion"
+    assert pack.layouts["cfr_section"].structure == "cfr" and pack.layouts["cfr_section"].citation_prefix == "10 CFR"

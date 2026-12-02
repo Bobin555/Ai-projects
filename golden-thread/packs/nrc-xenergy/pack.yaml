@@ -7,6 +7,8 @@ withheld_patterns:   # X-energy's non-proprietary reports mark redactions "[[ ]]
   - '\[\[.*?\]\]P?'   # a complete redaction on one page, across passages
   - '\[\['              # an opening with no closing on the page: OCR'd table cells, or a redaction crossing a page break
   - '\]\]P'             # the closing of a redaction that started on the previous page (a bare "]]" also ends citations)
+table_labels:   # RG 1.232's criteria tables number each row only in the "Criterion" column
+  - {first_header: Criterion, label_from: '^(\S+) Title and Content$'}
 models:
   extract: {provider: claude, model: claude-opus-5-5, effort: low, max_tokens: 16000}
   answer: {provider: claude, model: claude-opus-5-5, effort: high, max_tokens: 16000}
