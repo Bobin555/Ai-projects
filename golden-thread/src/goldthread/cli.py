@@ -70,7 +70,7 @@ class Context:
         self.pack = pack
         self.store = Store(pack.data_dir / "store.sqlite3")
         self.aliases = AliasTable.from_csv(pack.aliases_path)
-        self.ledger = Ledger(pack.data_dir / "ledger.sqlite3")
+        self.ledger = Ledger(pack.data_dir.parent / "ledger.sqlite3")  # one ledger: the month's limit covers every pack
         self.audit = AuditLog(pack.data_dir / "audit.jsonl")
         self.prices = PriceTable.load()
 

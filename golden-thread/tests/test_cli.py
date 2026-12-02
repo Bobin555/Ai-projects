@@ -22,7 +22,7 @@ def test_cli_pipeline_offline_under_no_network(run, synthetic_pack):
             assert code == 0, (args, out, err)
     data = synthetic_pack.data_dir
     assert list((data / "review").glob("review-*.csv"))
-    assert list((data / "reports").glob("eval-*.md")) and (data / "ledger.sqlite3").is_file()
+    assert list((data / "reports").glob("eval-*.md")) and (data.parent / "ledger.sqlite3").is_file()
 
 
 def test_cli_outputs(run):
