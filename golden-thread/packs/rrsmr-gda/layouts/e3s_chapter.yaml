@@ -1,0 +1,18 @@
+layout: e3s_chapter
+looks_for: [Claim, Argument, EvidenceRef]
+instructions: |
+  This is Rolls-Royce SMR's safety, security and environmental case: everything in it is the requesting party's
+  claim, not ONR's judgement. Extract each labelled claim (for example "Claim 8.1.2.9") as a Claim: code is the label
+  without the word Claim (8.1.2.9), parent_code is the label without its last number (8.1.2), and text is the claim
+  as printed. Extract each argument the chapter gives for a claim as an Argument, with claim_code set to that claim's
+  code and a short key. Extract each document the chapter cites in support of an argument as an EvidenceRef, with
+  argument_key set to the argument's key, reference and title as printed, and available: no. Do not link claims to
+  ONR principles: the chapter's own words are not ONR's judgement.
+example: |
+  (Structural example; no Rolls-Royce SMR wording.) A passage reading "Claim 8.2.1: <claim text>" becomes one Claim:
+    code: 8.2.1
+    parent_code: 8.2
+    text: <claim text, as printed>
+    quote: <the claim sentence, copied exactly>
+  A following passage giving the reasons the claim holds becomes one Argument with claim_code 8.2.1, and each
+  document it cites (for example "<document number>, <title>") one EvidenceRef with available: no.

@@ -1,0 +1,15 @@
+layout: onr_principles
+looks_for: [Principle]
+instructions: |
+  Extract each principle as a Principle. code is the label printed beside it (for example EES.1 or ECS.2); title is
+  the principle's printed title; text is the principle's statement exactly as printed, without the explanatory
+  paragraphs that follow it. Family headings (for example "Essential services") and paragraph numbers are not
+  principles. Do not extract principles from the introduction's tables of contents or indexes.
+example: |
+  Passage ONR-SAPS-2014@rev1#p101.7, a principle box, becomes one Principle:
+    code: EES.1
+    title: Provision
+    text: Essential services should be provided to ensure the maintenance of a safe plant state in normal operation and in fault and accident conditions.
+    quote: Essential services should be provided to ensure the maintenance of a safe plant state in normal operation and in fault and accident conditions.
+  The box's first column ("Engineering principles: essential services") is the family, not the title.
+  Passage ONR-SAPS-2014@rev1#p101.6, paragraph 436, explains the principles that follow and is not a Principle.

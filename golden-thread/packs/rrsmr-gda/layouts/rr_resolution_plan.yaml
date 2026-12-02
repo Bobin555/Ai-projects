@@ -1,0 +1,13 @@
+layout: rr_resolution_plan
+looks_for: [Response]
+instructions: |
+  This is Rolls-Royce SMR's plan for resolving a regulatory observation: its content is the requesting party's
+  account, not ONR's judgement. Extract one Response per action: action_code is the action's code as printed
+  (RO-RRSMR-004.A1), key a short key, and text how Rolls-Royce SMR says it will resolve the action, with the
+  deliverables and dates it gives.
+example: |
+  (Structural example; no Rolls-Royce SMR wording.) A table row "<action code> | <planned work> | <deliverable> |
+  <target date>" becomes one Response:
+    action_code: <action code, e.g. RO-RRSMR-004.A1>
+    text: <planned work, deliverable and date, as printed>
+    quote: <the planned work, copied exactly>

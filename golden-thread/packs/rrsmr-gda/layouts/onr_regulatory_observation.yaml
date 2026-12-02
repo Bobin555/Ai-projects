@@ -1,0 +1,22 @@
+layout: onr_regulatory_observation
+looks_for: [Observation, Action]
+instructions: |
+  Extract the regulatory observation as one Observation: code is its number (RO-RRSMR-004), title as printed,
+  principle_codes the ONR principle labels the observation cites (lines such as "ONR SAP EES.1 ..."), separated by
+  ";", and text its statement of the regulatory shortfall. Extract each numbered action (RO-RRSMR-004.A1,
+  RO-RRSMR-004.A2 ...) as an Action: code as printed, observation_code the observation's number, and text what ONR
+  asks Rolls-Royce SMR to do.
+example: |
+  Passage RO-RRSMR-004@1#t1.r13, the "REGULATORY OBSERVATION" row, becomes one Observation (its number is printed in
+  row t1.r3 and its title in row t1.r10):
+    code: RO-RRSMR-004
+    title: Site Autonomy Following Extended LOOP
+    principle_codes: SC.4; EES.1; EES.3; FA.1; FA.2; FA.3; FA.4; FA.5; FA.6; FA.7; FA.8; FA.9; FA.15; FA.16
+    text: appropriate site autonomy times not set out; insufficient information on the SSCs claimed for a prolonged loss of offsite power
+    quote: Based on the submissions received to date, ONR judges that appropriate site autonomy times have not been set out, and there is insufficient information regarding which SSCs will be claimed to support faults in which there is a prolonged loss of offsite power, including their classification, required mission times and consumables.
+  The printed range "FA.1 – FA.9" is written out label by label.
+  Passage RO-RRSMR-004@1#t1.r15 becomes one Action:
+    code: RO-RRSMR-004.A1
+    observation_code: RO-RRSMR-004
+    text: determine and justify site autonomy times for design basis faults, design basis sequences with failure of the principal means of protection, beyond design basis faults and severe accidents
+    quote: Justification for the derivation of the site autonomy time should be provided, and should be based on a combination of relevant good practice, operational experience, discussions with NESO and any relevant analysis, as appropriate.

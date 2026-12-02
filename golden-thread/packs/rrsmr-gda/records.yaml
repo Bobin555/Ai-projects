@@ -1,0 +1,27 @@
+# The GDA schema: ONR's principles, Rolls-Royce SMR's claims, arguments and evidence, ONR's findings and regulatory
+# observations, the actions they raise, Rolls-Royce SMR's responses, and ONR's closures.
+record_types:
+  Principle: {prefix: PRN, fields: [code, title, text], required: [code, text], identity: [code]}
+  Claim: {prefix: CLM, fields: [code, parent_code, text], required: [code, text], identity: [code]}
+  Argument: {prefix: ARG, fields: [key, claim_code, text], required: [claim_code, text], identity: [claim_code]}
+  EvidenceRef: {prefix: EVD, fields: [key, argument_key, reference, title, available], required: [argument_key, reference], identity: [reference]}
+  Finding: {prefix: FND, fields: [key, subject_codes, judgement], required: [subject_codes, judgement], identity: [subject_codes]}
+  Observation: {prefix: OBS, fields: [code, title, principle_codes, text], required: [code, text], identity: [code]}
+  Action: {prefix: ACT, fields: [code, observation_code, text], required: [code, observation_code, text], identity: [code]}
+  Response: {prefix: RSP, fields: [key, action_code, text], required: [action_code, text], identity: [action_code]}
+  Closure: {prefix: CLS, fields: [key, observation_code, text], required: [observation_code, text], identity: [observation_code]}
+link_types:   # several codes in one field are separated by ";" (e.g. principle_codes: SC.4; EES.1)
+  refines: {from: Claim, field: parent_code, to: {Claim: code}, scope: code, reverse: false}
+  supports: {from: Argument, field: claim_code, to: {Claim: code}, scope: code, reverse: false}
+  cites: {from: EvidenceRef, field: argument_key, to: {Argument: key}, scope: chunk, reverse: true}
+  judges: {from: Finding, field: subject_codes, to: {Principle: code, Claim: code, Observation: code}, scope: code, reverse: false}
+  invokes: {from: Observation, field: principle_codes, to: {Principle: code}, scope: code, reverse: false}
+  raises: {from: Action, field: observation_code, to: {Observation: code}, scope: code, reverse: true}
+  responds: {from: Response, field: action_code, to: {Action: code}, scope: code, reverse: false}
+  closes: {from: Closure, field: observation_code, to: {Observation: code}, scope: code, reverse: false}
+coverage:
+  - {name: Observations not closed, type: Observation, missing_incoming: closes}
+  - {name: Actions with no response, type: Action, missing_incoming: responds}
+  - {name: Claims with no argument or sub-claim, type: Claim, missing_incoming: [supports, refines]}
+  - {name: Arguments citing evidence not loaded, type: Argument, has_outgoing: cites}
+  - {name: Principles judged by ONR, type: Principle, has_incoming: judges}

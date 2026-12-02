@@ -1,0 +1,20 @@
+layout: onr_assessment_report
+looks_for: [Finding]
+instructions: |
+  Extract each judgement ONR states about the design or the safety case as a Finding. subject_codes lists what the
+  judgement is about, as printed, separated by ";": principle labels (EES.1), claim labels without the word Claim
+  (8.1.2.9), regulatory observations (RO-RRSMR-004); a judgement that names none of these gets its subject in a few
+  words (the generic Rolls-Royce SMR design). judgement states ONR's conclusion in a few words (for example
+  "adequate for Step 2", "shortfall", "no fundamental barriers identified"). A passage that only describes what
+  Rolls-Royce SMR submitted, or what ONR plans to assess next, is not a Finding.
+example: |
+  Passage ONRW-2126615823-3090@issue2#para79, under "4.3. Development of safety case for Electrical Engineering",
+  becomes one Finding:
+    subject_codes: EKP.3; ECS.2; EDR.2; EDR.3; EDR.4
+    judgement: requirements consistent with these principles; traceability to evidence not yet clear
+    quote: From a review of the individual requirements, I consider that they provide a consistent base aligned to the ONR SAPs relating to the deterministic principles of EKP.3, ECS.2, EDR.2, EDR.3 and EDR.4.
+  Passage ONRW-2126615823-3090@issue2#para161, under "5.1. Conclusions", becomes one Finding:
+    subject_codes: the generic Rolls-Royce SMR design
+    judgement: no fundamental safety shortfalls identified at Step 2
+    quote: Overall, based on my assessment to date, and subject to the provision and assessment of suitable and sufficient supporting evidence, I have not identified any fundamental safety shortfalls that could prevent ONR permissioning the construction of a nuclear power plant based on the generic Rolls-Royce SMR design.
+  Passage ONRW-2126615823-3090@issue2#para158, saying what the report covers, is not a Finding.

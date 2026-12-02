@@ -43,13 +43,44 @@ How search uses this:
   evaluation "Safety Evaluation of the TRISO-X Pebble Fuel Qualification Methodology Topical Report" makes a question
   about the topical report find the evaluation as well.
 
+## The rrsmr-gda pack
+
+`packs/rrsmr-gda/` holds the electrical power topic of ONR's Generic Design Assessment of the Rolls-Royce SMR:
+- ONR's Safety Assessment Principles;
+- E3S Case Chapter 1 (Introduction) and Chapter 8 (Electrical Power), Issue 1 (superseded) and Version 3;
+- ONR's Step 2 assessment of electrical engineering;
+- regulatory observations RO-RRSMR-004 (site autonomy after an extended loss of off-site power) and RO-RRSMR-010
+  (power rating and performance of the electrical power system), Rolls-Royce SMR's resolution plans for both, and
+  ONR's letter closing RO-RRSMR-004.
+
+Its record types follow the safety case: principles, claims, arguments, evidence cited, ONR findings, observations,
+actions, responses and closures. Every model job uses `provider: session`, so it runs without an API key.
+
+`fetch` downloads every document from ONR's and Rolls-Royce SMR's websites into `data/rrsmr-gda/cache/`; none is
+committed:
+- ONR documents: "Contains public sector information published by the Office for Nuclear Regulation and licensed
+  under the Open Government Licence v3.0." The ONR layouts quote ONR text in their examples.
+- Rolls-Royce SMR documents (the E3S chapters and the resolution plans) carry Rolls-Royce SMR's notice that copying
+  and onward distribution are prohibited other than for the purpose for which they were made available. The pack
+  quotes none of their text: their layout examples are structural.
+- The RO-RRSMR-010 resolution plan's footer reads "Private – Not Listed", although ONR publishes it on its website
+  as the public issue.
+
+Search is by keyword. The pack's draft test questions find the expected document for all 20 answerable questions, but
+for 8 of them the passage that holds the answer is not among the 10 results the model sees, so expect some answerable
+questions to come back "Not found". The causes:
+- names, titles and identifiers outweigh the question's other words, so title pages, glossary rows and rows that only
+  repeat an observation's number come first;
+- a question that uses other words than the document ("send" where it prints "sent") misses;
+- each regulatory observation's whole statement is one table cell of 9,000 to 13,000 characters, which ranks low.
+
 ## Word documents
 
 A registered document may be a PDF or a Word (.docx) file. `fetch` recognises each by its content and saves it as
 `<doc_id>@<revision>.pdf` or `.docx`; anything else is refused. Word files are read without converting them:
 - headings come from Word's heading styles, with the numbers Word shows;
 - paragraphs Word numbers with a plain list (as ONR numbers its reports) are cited by that number, e.g.
-  `ONRW-2126615823-3090@1#para42`, and the bullets that follow one by `#para42.1`;
+  `ONRW-2126615823-3090@issue2#para42`, and the bullets that follow one by `#para42.1`;
 - table rows are cited as `#t<table>.r<row>`, and other text as `#b<k>`, its position in the document.
 
 Word documents have no pages, so their passages have no page number.

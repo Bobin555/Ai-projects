@@ -1,0 +1,26 @@
+id,question,expected_sources,expected_point,expect_not_found,status
+q01,What does SAP EES.1 require?,ONR-SAPS-2014@rev1,Essential services must be provided so that a safe plant state is maintained in normal operation and in fault and accident conditions.,no,draft
+q02,What does ONR's principle EES.2 expect when an essential service comes from outside the site?,ONR-SAPS-2014@rev1,The service should also be obtainable from a suitably independent and diverse back-up source on the site.,no,draft
+q03,Which claim in E3S Chapter 8 says that the design permits safe decommissioning?,SMR0004010@rev4,Claim 8.1.2.7.,no,draft
+q04,What does Claim 8.1.2.8 of E3S Chapter 8 claim?,SMR0004010@rev4,"That the design shows risks are reduced to ALARP and BAT, and that it is secure and safeguarded by design.",no,draft
+q05,What is the rating of the HV standby AC power source in E3S Chapter 8?,SMR0004010@rev4,Not yet determined: it was previously estimated at 3 MW and the rating is being confirmed.,no,draft
+q06,Which AC power sources does the Rolls-Royce SMR design provide if off-site power is lost?,ONRW-2126615823-3090@issue2;SMR0004010@rev4,"Standby and alternate AC generators, with connection points for mobile generators.",no,draft
+q07,What did ONR conclude overall from its Step 2 assessment of electrical engineering?,ONRW-2126615823-3090@issue2,"No fundamental safety shortfalls that could prevent permissioning construction were found, subject to suitable and sufficient supporting evidence.",no,draft
+q08,What concern did ONR raise about the mission times of the standby AC generators?,ONRW-2126615823-3090@issue2,It was not clear that they are consistent with current expectations for a loss of off-site power caused by a nationwide event.,no,draft
+q09,What did ONR say about removing hydrogen from battery areas?,ONRW-2126615823-3090@issue2,The HVAC design is immature and it was not clear how hydrogen would be removed from battery areas during a LOOP or station blackout.,no,draft
+q10,Which SAPs did ONR find the electrical requirements aligned with in its Step 2 assessment?,ONRW-2126615823-3090@issue2,"EKP.3, ECS.2, EDR.2, EDR.3 and EDR.4; how evidence will be traced to the requirements was not yet clear.",no,draft
+q11,Why did ONR raise RO-RRSMR-004?,RO-RRSMR-004@1,ONR judged that appropriate site autonomy times had not been set out and that it was unclear which SSCs would support faults with a prolonged loss of off-site power.,no,draft
+q12,Which SAPs does RO-RRSMR-004 cite?,RO-RRSMR-004@1,"SC.4, EES.1, EES.3, FA.1 to FA.9, FA.15 and FA.16.",no,draft
+q13,What loss of off-site power durations did the E3S case define before RO-RRSMR-004 was raised?,RO-RRSMR-004@1,A 72-hour frequent LOOP and a 168-hour infrequent LOOP.,no,draft
+q14,What does action RO-RRSMR-004.A2 ask Rolls-Royce SMR to do?,RO-RRSMR-004@1,"For each accident category, identify the safety measures and equipment that support site autonomy, their categorisation, classification and mission times, and demonstrate the safety functions are maintained.",no,draft
+q15,What site autonomy times did Rolls-Royce SMR set out in its resolution plan for RO-RRSMR-004?,RO-RRSMR-004-RP@issue2,"72 hours for design basis faults and sequences, and 24 hours for beyond design basis faults and severe accidents, without relying on on-site mobile equipment.",no,draft
+q16,Has ONR closed RO-RRSMR-004?,ONRW-2019369590-30351@1,"Yes: ONR's letter of 6 August 2026 confirms closure, having judged the responses to all actions adequate.",no,draft
+q17,What does RO-RRSMR-010 ask Rolls-Royce SMR to demonstrate?,RO-RRSMR-010@1,"That the electrical power system is appropriately rated and performs as required: a sizing and study strategy (A1), the analysis (A2), and management of any gaps found (A3).",no,draft
+q18,Which SAPs does RO-RRSMR-010 cite?,RO-RRSMR-010@1,"EES.3, ESS.10 and ESS.11.",no,draft
+q19,How does Rolls-Royce SMR plan to respond to action RO-RRSMR-010.A1?,RO-RRSMR-010-RP@issue2,"With an Electrical Power System Studies Summary Report (Issue 1) setting out the sizing and study strategy, as the header document for the studies.",no,draft
+q20,When did ONR send RO-RRSMR-010?,RO-RRSMR-010@1,2 July 2025.,no,draft
+q21,Has ONR closed RO-RRSMR-010?,,,yes,draft
+q22,What did ONR conclude in its Step 3 assessment of electrical engineering?,,,yes,draft
+q23,What did the Environment Agency conclude about the Rolls-Royce SMR electrical power system?,,,yes,draft
+q24,How much will the Rolls-Royce SMR electrical power system cost?,,,yes,draft
+q25,Which site has been selected for the first Rolls-Royce SMR power station?,,,yes,draft

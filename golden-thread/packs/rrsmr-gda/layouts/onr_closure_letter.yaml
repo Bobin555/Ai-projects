@@ -1,0 +1,12 @@
+layout: onr_closure_letter
+looks_for: [Closure]
+instructions: |
+  Extract ONR's decision on the regulatory observation as one Closure: observation_code is the observation's number
+  (RO-RRSMR-004) and text ONR's conclusion as printed (closed, or what remains open and why). The letter's account
+  of what Rolls-Royce SMR submitted is not a Closure.
+example: |
+  Passage ONRW-2019369590-30351@1#b13 becomes one Closure:
+    observation_code: RO-RRSMR-004
+    text: closed; ONR judged the information submitted for all actions an adequate response
+    quote: On this basis, ONR confirms closure of Regulatory Observation RO-RRSMR-004.
+  Passage ONRW-2019369590-30351@1#b11, saying what Rolls-Royce SMR submitted, is not a Closure.

@@ -1,0 +1,15 @@
+name: rrsmr-gda
+description: Public documents of the Rolls-Royce SMR Generic Design Assessment, electrical power topic
+sensitivity: public
+offline: false
+source_dir: null
+withheld_patterns:   # ONR prints "[Redacted]" and Rolls-Royce SMR "{REDACTED}" for names; the E3S chapters'
+  - '(?i)[\[{]redacted[\]}]'   # bracketed system codes such as [BD_] and [MK] are not redactions
+models:   # session: each model step is answered in a Claude Code session, with no API key and no per-token cost.
+  # To use the API instead, set provider: claude on each job (same model and efforts as nrc-xenergy).
+  extract: {provider: session, model: claude-opus-5-5, effort: low, max_tokens: 16000}
+  answer: {provider: session, model: claude-opus-5-5, effort: high, max_tokens: 16000}
+  judge: {provider: session, model: claude-opus-5-5, effort: low, max_tokens: 4000}
+budget:   # the monthly limit is shared by every pack (see README, Budgets)
+  per_run_usd: 20
+  per_month_usd: 150
