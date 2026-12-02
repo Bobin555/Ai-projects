@@ -6,7 +6,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from goldthread.config import Pack
-from goldthread.core import DocumentEntry, TableLabelRule
+from goldthread.core import DocumentEntry, Passage, TableLabelRule
+from goldthread.docx_reader import read_docx
 from goldthread.reader import read_pdf
 from goldthread.store import Store
 
@@ -34,11 +35,26 @@ def read_settings(pack: Pack, entry: DocumentEntry) -> ReadSettings:
                         recipe.citation_prefix if recipe else "", tuple(pack.table_labels))
 
 
-def source_path(pack: Pack, entry: DocumentEntry) -> Path:
+DOCUMENT_FORMATS = ("pdf", "docx")
+
+
+def source_path(pack: Pack, entry: DocumentEntry, fmt: str = "pdf") -> Path:
     folder = pack.source_dir if pack.offline else pack.data_dir / "cache"
     if folder is None:
         raise ValueError(f"offline pack '{pack.name}' has no source_dir")
-    return folder / f"{entry.key}.pdf"
+    return folder / f"{entry.key}.{fmt}"
+
+
+def find_sources(pack: Pack, entry: DocumentEntry) -> list[Path]:
+    """The document's files present: <key>.pdf and/or <key>.docx."""
+    return [p for p in (source_path(pack, entry, fmt) for fmt in DOCUMENT_FORMATS) if p.is_file()]
+
+
+def read_document(path: Path, entry: DocumentEntry, settings: ReadSettings) -> list[Passage]:
+    if path.suffix == ".docx":
+        return read_docx(path, entry, settings.withheld_patterns)
+    return read_pdf(path, entry, settings.withheld_patterns, structure=settings.structure,
+                    citation_prefix=settings.citation_prefix, table_labels=settings.table_labels)
 
 
 def sha256_of(path: Path) -> str:
@@ -48,10 +64,14 @@ def sha256_of(path: Path) -> str:
 def ingest_pack(pack: Pack, store: Store) -> IngestReport:
     report = IngestReport()
     for entry in pack.register:
-        path = source_path(pack, entry)
-        if not path.is_file():
+        sources = find_sources(pack, entry)
+        if not sources:
             report.skipped.append(f"{entry.key}: file missing")
             continue
+        if len(sources) > 1:
+            report.skipped.append(f"{entry.key}: two files ({' and '.join(p.name for p in sources)}); keep one")
+            continue
+        path = sources[0]
         if not entry.sha256:
             report.skipped.append(f"{entry.key}: no checksum recorded; run fetch")
             continue
@@ -59,9 +79,7 @@ def ingest_pack(pack: Pack, store: Store) -> IngestReport:
             report.skipped.append(f"{entry.key}: checksum mismatch")
             continue
         try:
-            settings = read_settings(pack, entry)
-            passages = read_pdf(path, entry, settings.withheld_patterns, structure=settings.structure,
-                                citation_prefix=settings.citation_prefix, table_labels=settings.table_labels)
+            passages = read_document(path, entry, read_settings(pack, entry))
         except Exception as exc:  # a damaged or non-PDF file must not stop the other documents
             report.skipped.append(f"{entry.key}: unreadable PDF ({type(exc).__name__}: {exc})")
             continue

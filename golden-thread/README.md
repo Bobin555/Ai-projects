@@ -35,6 +35,17 @@ Under a header row "Criterion | MHTGR-DC Title and Content", the row "16 | Conta
 headed "MHTGR-DC 16", with its text unchanged, so a question about MHTGR-DC 16 finds it. A row with an empty first cell
 continues the labelled row above it, also across a page break.
 
+## Word documents
+
+A registered document may be a PDF or a Word (.docx) file. `fetch` recognises each by its content and saves it as
+`<doc_id>@<revision>.pdf` or `.docx`; anything else is refused. Word files are read without converting them:
+- headings come from Word's heading styles, with the numbers Word shows;
+- paragraphs Word numbers with a plain list (as ONR numbers its reports) are cited by that number, e.g.
+  `ONRW-2126615823-3090@1#para42`, and the bullets that follow one by `#para42.1`;
+- table rows are cited as `#t<table>.r<row>`, and other text as `#b<k>`, its position in the document.
+
+Word documents have no pages, so their passages have no page number.
+
 ## Commands
 
 All commands take `--pack PATH` (and optionally `--data-root PATH`).
