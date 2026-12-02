@@ -49,3 +49,22 @@ def test_two_files_for_one_document_are_refused(online_pack_dir, tmp_path):
     for suffix in ("pdf", "docx"):
         (pack.data_dir / "cache" / f"DOC-A@r1.{suffix}").write_bytes(b"x")
     assert ingest_pack(pack, Store(tmp_path / "s.sqlite3")).skipped[0].startswith("DOC-A@r1: two files")
+
+
+def test_replacing_a_cached_file_of_the_other_format_leaves_one_file(online_pack_dir, tmp_path):
+    data = docx_bytes(tmp_path)
+    pack = load(online_pack_dir, tmp_path)
+    cache = pack.data_dir / "cache"
+    cache.mkdir(parents=True)
+    (cache / "DOC-A@r1.pdf").write_bytes(b"<!DOCTYPE html>")
+    report = fetch_pack(pack, opener=lambda url: data)
+    assert report.downloaded == ["DOC-A@r1"] and sorted(p.name for p in cache.glob("DOC-A@r1.*")) == ["DOC-A@r1.docx"]
+    assert [p.read_bytes() for p in (cache / "quarantine").iterdir()] == [b"<!DOCTYPE html>"]
+
+
+def test_fetch_refuses_two_files_for_one_document(online_pack_dir, tmp_path):
+    pack = load(online_pack_dir, tmp_path)
+    (pack.data_dir / "cache").mkdir(parents=True)
+    for suffix in ("pdf", "docx"):
+        (pack.data_dir / "cache" / f"DOC-A@r1.{suffix}").write_bytes(b"x")
+    assert fetch_pack(pack, opener=never).failed == ["DOC-A@r1: two files (DOC-A@r1.pdf and DOC-A@r1.docx); keep one"]
