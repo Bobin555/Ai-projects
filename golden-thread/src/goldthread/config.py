@@ -285,7 +285,13 @@ def _parse_layouts(folder: Path, schema: RecordSchema) -> dict[str, LayoutRecipe
             looks_for=tuple(raw.get("looks_for") or ()),
             instructions=str(raw.get("instructions", "")),
             example=str(raw.get("example", "")),
+            structure=str(raw.get("structure") or ""),
+            citation_prefix=str(raw.get("citation_prefix") or ""),
         )
+        if recipe.structure not in ("", "cfr"):
+            raise PackError(f"layouts/{path.name}: structure must be cfr or left out, not '{recipe.structure}'")
+        if recipe.structure == "cfr" and not recipe.citation_prefix.strip():
+            raise PackError(f"layouts/{path.name}: structure cfr needs a citation_prefix, e.g. '10 CFR'")
         if recipe.layout != path.stem:
             raise PackError(f"layouts/{path.name}: layout must be '{path.stem}'")
         for t in recipe.looks_for:

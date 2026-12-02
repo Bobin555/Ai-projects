@@ -19,6 +19,11 @@ A pack is a folder of plain files describing one document set: `pack.yaml` (mode
 `layouts/` (one extraction recipe per document layout), `aliases.csv`, `rules.md`, `answer_format.md`,
 `outside.md` and `tests.csv`. A new document set needs a new pack, not code changes. See `packs/nrc-xenergy/`.
 
+A layout can tell the reader to follow a document's own numbering. With `structure: cfr` and
+`citation_prefix: 10 CFR`, every paragraph of a regulation carries its full citation as its heading (for example
+"10 CFR 50.34(a)(4)"), so a question that cites a paragraph finds it. Lines repeated at the top or bottom of at least
+three pages (running headers and footers) are dropped from every PDF.
+
 ## Commands
 
 All commands take `--pack PATH` (and optionally `--data-root PATH`).

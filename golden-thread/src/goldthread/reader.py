@@ -45,6 +45,28 @@ def _running_keys(pdf) -> set[str]:
     return {key for key, n in pages_with.items() if n >= RUNNING_MIN_PAGES}
 
 
+CFR_SECTION_RE = re.compile(r"^§\s*(\d+\.\d+)\s")
+CFR_DESIGNATORS_RE = re.compile(r"^((?:\([A-Za-z0-9]{1,5}\))+)\s")
+_ROMAN_RE = re.compile(r"^(?=[ivxlc]+$)c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})$")
+
+
+def cfr_level(token: str, current_letter: str | None) -> int:
+    """Level of a CFR paragraph designator: (a) 1, (1) 2, (i) 3, (A) 4.
+
+    A single letter that is also a roman numeral (i, v, x, l, c) is a letter when it follows the current letter,
+    or when there is no current letter yet; otherwise it is a roman numeral.
+    """
+    if token.isdigit():
+        return 2
+    if token.isupper():
+        return 4
+    if _ROMAN_RE.match(token):
+        if len(token) == 1 and (current_letter is None or ord(token) == ord(current_letter) + 1):
+            return 1
+        return 3
+    return 1
+
+
 def heading_depth(line: str) -> int | None:
     """Depth of a line that looks like a numbered heading, or None.
 
@@ -84,13 +106,37 @@ def _is_scanned(page) -> bool:
     return area >= SCANNED_MIN_IMAGE_SHARE * page.width * page.height
 
 
-def read_pdf(path: Path, entry: DocumentEntry, withheld_patterns: Sequence[str] = ()) -> list[Passage]:
+def read_pdf(path: Path, entry: DocumentEntry, withheld_patterns: Sequence[str] = (), *, structure: str = "",
+             citation_prefix: str = "") -> list[Passage]:
+    """Passages of a PDF. With structure "cfr", each paragraph's heading is its full citation, e.g.
+    "10 CFR 50.34(a)(4)", instead of a numbered-heading path."""
     patterns = [re.compile(p, re.DOTALL) for p in withheld_patterns]
     stack: list[tuple[int, str]] = []  # heading path as (depth, text)
     passages: list[Passage] = []
+    cfr = {"section": "", "designators": [], "letter": None}
 
     def heading_path() -> str:
+        if structure == "cfr":
+            if not cfr["section"]:
+                return ""
+            return f"{citation_prefix} {cfr['section']}" + "".join(f"({d})" for d in cfr["designators"])
         return " > ".join(text for _, text in stack)
+
+    def follow_cfr(line: str) -> bool:
+        """Update the CFR position from a block's first line; True when the line is a section heading."""
+        s = line.strip()
+        section = CFR_SECTION_RE.match(s)
+        if section:
+            cfr.update(section=section.group(1), designators=[], letter=None)
+            return True
+        designators = CFR_DESIGNATORS_RE.match(s)
+        if designators and cfr["section"]:
+            for token in re.findall(r"\(([A-Za-z0-9]{1,5})\)", designators.group(1)):
+                level = cfr_level(token, cfr["letter"])
+                cfr["designators"] = cfr["designators"][:level - 1] + [token]
+                if level == 1:
+                    cfr["letter"] = token
+        return False
 
     with pdfplumber.open(path) as pdf:
         running = _running_keys(pdf)
@@ -130,6 +176,14 @@ def read_pdf(path: Path, entry: DocumentEntry, withheld_patterns: Sequence[str] 
                     continue
                 block: list[_Line] = payload
                 first = block[0]
+                if structure == "cfr":
+                    rest = block
+                    if follow_cfr(first.text):
+                        items.append(["heading", heading_path(), first.text])
+                        rest = block[1:]
+                    if rest:
+                        items.append(["text", heading_path(), "\n".join(ln.text for ln in rest)])
+                    continue
                 depth = heading_depth(first.text)
                 stands_out = len(block) == 1 or first.bold or first.size > body_size + 0.5
                 rest = block

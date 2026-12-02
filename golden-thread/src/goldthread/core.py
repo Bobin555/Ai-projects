@@ -109,6 +109,8 @@ class LayoutRecipe:
     looks_for: tuple[str, ...]
     instructions: str
     example: str
+    structure: str = ""  # "" or "cfr": how the reader follows the document's own numbering
+    citation_prefix: str = ""  # e.g. "10 CFR", put before a CFR section and paragraph citation
 
 
 @dataclass(frozen=True)
