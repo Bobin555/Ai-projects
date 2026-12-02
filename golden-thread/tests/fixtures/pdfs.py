@@ -41,14 +41,16 @@ class Lines:
 
 @dataclass(frozen=True)
 class Header:
-    """Text drawn at the top of the page, like a running header."""
+    """Text drawn at the top of the page, like a running header; y is the baseline's depth below the top edge."""
     text: str
+    y: float = 30
 
 
 @dataclass(frozen=True)
 class Footer:
-    """Text drawn at the bottom of the page, like a page number."""
+    """Text drawn at the bottom of the page, like a page number; y is the baseline's height above the bottom edge."""
     text: str
+    y: float = 40
 
 
 @dataclass(frozen=True)
@@ -60,20 +62,21 @@ class Picture:
 Block = Heading | Para | Table | ImageOnly | Lines | Header | Footer | Picture
 
 
-def make_pdf(path: Path, pages: list[list[Block]]) -> None:
+def make_pdf(path: Path, pages: list[list[Block]], pagesize: tuple[float, float] = A4,
+             top_margin: float = TOP_MARGIN) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    c = canvas.Canvas(str(path), pagesize=A4, invariant=1)
-    width, height = A4
+    c = canvas.Canvas(str(path), pagesize=pagesize, invariant=1)
+    width, height = pagesize
     for blocks in pages:
-        y = height - TOP_MARGIN
+        y = height - top_margin
         for block in blocks:
             if isinstance(block, Footer):
                 c.setFont(FONT, SIZE)
-                c.drawString(LEFT, 40, block.text)
+                c.drawString(LEFT, block.y, block.text)
                 continue
             if isinstance(block, Header):
                 c.setFont(FONT, SIZE)
-                c.drawString(LEFT, height - 30, block.text)
+                c.drawString(LEFT, height - block.y, block.text)
                 continue
             if isinstance(block, Picture):
                 from PIL import Image

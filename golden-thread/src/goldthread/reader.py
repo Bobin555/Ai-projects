@@ -16,8 +16,9 @@ MAX_HEADING_CHARS = 100
 GAP_FACTOR = 0.6  # a gap larger than this many median line heights starts a new block
 SCANNED_MAX_CHARS = 200  # a page this short that is mostly image is treated as scanned
 SCANNED_MIN_IMAGE_SHARE = 0.5
-BAND_SHARE = 0.07  # running headers and footers sit in the top and bottom 7% of a page
+BAND_SHARE = 0.07  # running headers and footers sit within 7% of the page's longer side from its top or bottom
 RUNNING_MIN_PAGES = 3  # a band line repeated on this many pages is a running header or footer
+HEADER_BLOCK_SHARE = 0.15  # a header or footer block joined to a band line ends within this share of the longer side
 
 
 def address_of(doc_id: str, revision: str, page: int, n: int) -> str:
@@ -31,15 +32,39 @@ def running_line_key(text: str) -> str:
     return " ".join(masked.split())
 
 
-def _in_band(line: "_Line", height: float) -> bool:
-    return line.top < BAND_SHARE * height or line.bottom > (1 - BAND_SHARE) * height
+def _edge_lines(lines: list["_Line"], page) -> list["_Line"]:
+    """Lines that may be running headers or footers: those in the band at the top or bottom of the page, and the
+    lines joined to them with no block gap (a header several lines deep, as in X-energy's reports), down to
+    HEADER_BLOCK_SHARE. Margins are set in absolute terms, so both depths are shares of the longer side: the same on
+    a portrait page and on a landscape one (RG 1.232's table pages)."""
+    if not lines:
+        return []
+    longer = max(page.width, page.height)
+    band, depth = BAND_SHARE * longer, HEADER_BLOCK_SHARE * longer
+    gap = GAP_FACTOR * median(ln.bottom - ln.top for ln in lines)
+    ordered = sorted(lines, key=lambda ln: ln.top)
+    chosen: set[int] = set()
+
+    def walk(indexes, in_band, joined) -> None:
+        prev = None
+        for i in indexes:
+            if not (in_band(ordered[i]) or (prev is not None and joined(prev, ordered[i]))):
+                return
+            chosen.add(i)
+            prev = ordered[i]
+
+    walk(range(len(ordered)), lambda ln: ln.top < band,
+         lambda prev, ln: ln.top - prev.bottom <= gap and ln.bottom <= depth)
+    walk(reversed(range(len(ordered))), lambda ln: ln.bottom > page.height - band,
+         lambda prev, ln: prev.top - ln.bottom <= gap and ln.top >= page.height - depth)
+    return [ordered[i] for i in sorted(chosen)]
 
 
 def _running_keys(pdf) -> set[str]:
-    """Keys of band lines that repeat on at least RUNNING_MIN_PAGES pages: running headers and footers."""
+    """Keys of edge lines that repeat on at least RUNNING_MIN_PAGES pages: running headers and footers."""
     pages_with: dict[str, int] = {}
     for page in pdf.pages:
-        keys = {running_line_key(ln.text) for ln in _lines(page) if _in_band(ln, page.height)}
+        keys = {running_line_key(ln.text) for ln in _edge_lines(_lines(page), page)}
         for key in keys - {""}:
             pages_with[key] = pages_with.get(key, 0) + 1
     return {key for key, n in pages_with.items() if n >= RUNNING_MIN_PAGES}
@@ -210,8 +235,9 @@ def read_pdf(path: Path, entry: DocumentEntry, withheld_patterns: Sequence[str] 
                     if rows:
                         events.append((table.bbox[1], "table", (label, _row_text(rows))))
                 text_page = text_page.outside_bbox(table.bbox)
-            lines = [ln for ln in _lines(text_page)
-                     if not (_in_band(ln, page.height) and running_line_key(ln.text) in running)]
+            page_lines = _lines(text_page)
+            edge = {id(ln) for ln in _edge_lines(page_lines, page)}
+            lines = [ln for ln in page_lines if not (id(ln) in edge and running_line_key(ln.text) in running)]
             heights = [ln.bottom - ln.top for ln in lines]
             gap_limit = GAP_FACTOR * (median(heights) if heights else 10.0)
             body_size = median([ln.size for ln in lines]) if lines else 0.0
