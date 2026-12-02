@@ -31,7 +31,7 @@ def run_checks(store: Store, schema: RecordSchema) -> CheckReport:
         for r in records:
             if r.type != rule.type:
                 continue
-            if rule.missing_incoming and not incoming.get((r.id, rule.missing_incoming)):
+            if rule.missing_incoming and not any(incoming.get((r.id, lt)) for lt in rule.missing_incoming):
                 ids.append(r.id)
             elif rule.has_incoming and incoming.get((r.id, rule.has_incoming)):
                 ids.append(r.id)

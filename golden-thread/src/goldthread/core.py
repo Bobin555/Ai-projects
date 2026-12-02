@@ -91,7 +91,7 @@ class LinkType:
 class CoverageRule:
     name: str
     type: str
-    missing_incoming: str = ""
+    missing_incoming: tuple[str, ...] = ()  # listed when none of these link types points in
     has_incoming: str = ""
     has_outgoing: str = ""
 

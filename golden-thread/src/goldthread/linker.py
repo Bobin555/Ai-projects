@@ -30,26 +30,26 @@ def link_records(store: Store, schema: RecordSchema, aliases: AliasTable) -> Lin
     computed: list[Link] = []
     for lt in schema.link_types.values():
         for src in by_type.get(lt.from_type, []):
-            value = str(src.fields.get(lt.field) or "").strip()
-            if not value:
-                continue
-            targets = []
-            for target_type, target_field in lt.targets.items():
-                for target in by_type.get(target_type, []):
-                    target_value = str(target.fields.get(target_field) or "").strip()
-                    if not target_value or target.id == src.id:
-                        continue
-                    if lt.scope == "chunk":
-                        match = target.chunk_id == src.chunk_id and target_value == value
-                    else:
-                        match = canon(target_value) == canon(value)
-                    if match:
-                        targets.append(target)
-            if not targets:
-                report.unresolved.append(f"{src.id}.{lt.field}={value}")
-                continue
-            for target in targets:
-                computed.append(Link(target.id, lt.name, src.id) if lt.reverse else Link(src.id, lt.name, target.id))
+            # a field may hold several codes separated by ";" (an observation citing SC.4 and EES.1)
+            for value in [v.strip() for v in str(src.fields.get(lt.field) or "").split(";") if v.strip()]:
+                targets = []
+                for target_type, target_field in lt.targets.items():
+                    for target in by_type.get(target_type, []):
+                        target_value = str(target.fields.get(target_field) or "").strip()
+                        if not target_value or target.id == src.id:
+                            continue
+                        if lt.scope == "chunk":
+                            match = target.chunk_id == src.chunk_id and target_value == value
+                        else:
+                            match = canon(target_value) == canon(value)
+                        if match:
+                            targets.append(target)
+                if not targets:
+                    report.unresolved.append(f"{src.id}.{lt.field}={value}")
+                    continue
+                for target in targets:
+                    computed.append(Link(target.id, lt.name, src.id) if lt.reverse
+                                    else Link(src.id, lt.name, target.id))
     before, after = set(store.links()), set(computed)
     report.created, report.removed = len(after - before), len(before - after)
     store.replace_links(sorted(after, key=lambda l: (l.link_type, l.src, l.dst)))

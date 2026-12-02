@@ -287,12 +287,15 @@ def _parse_schema(raw: dict[str, Any]) -> RecordSchema:
 
     coverage: list[CoverageRule] = []
     for spec in raw.get("coverage") or []:
-        rule = CoverageRule(**spec)
+        missing = spec.get("missing_incoming") or ()
+        rule = CoverageRule(**{**spec, "missing_incoming": (missing,) if isinstance(missing, str) else tuple(missing)})
         if rule.type not in types:
             raise PackError(f"records.yaml: coverage '{rule.name}': unknown record type '{rule.type}'")
-        used = [x for x in (rule.missing_incoming, rule.has_incoming, rule.has_outgoing) if x]
-        if len(used) != 1 or used[0] not in links:
-            raise PackError(f"records.yaml: coverage '{rule.name}': needs exactly one known link type")
+        kinds = [x for x in (rule.missing_incoming, rule.has_incoming, rule.has_outgoing) if x]
+        named = [*rule.missing_incoming, rule.has_incoming, rule.has_outgoing]
+        if len(kinds) != 1 or any(lt and lt not in links for lt in named):
+            raise PackError(f"records.yaml: coverage '{rule.name}': needs known link types under exactly one of "
+                            "missing_incoming, has_incoming, has_outgoing")
         coverage.append(rule)
     return RecordSchema(types, links, tuple(coverage))
 
