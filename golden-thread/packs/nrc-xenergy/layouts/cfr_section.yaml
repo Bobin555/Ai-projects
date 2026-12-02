@@ -10,7 +10,7 @@ instructions: |
   the top of the page, not necessarily the section of this paragraph.
   The text field holds the requirement in the regulation's own words.
 example: |
-  Passage 10CFR50@2026-11-19#p32.8 reads "(a) Preliminary safety analysis report. Each application for a
+  Passage 10CFR50@2026-11-19#p32.7 reads "(a) Preliminary safety analysis report. Each application for a
   construction permit shall include a preliminary safety analysis report. The minimum information[1] to be included
   shall consist of the following:". It sits in § 50.34 and becomes one Requirement:
     code: 10 CFR 50.34(a)

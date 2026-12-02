@@ -9,7 +9,7 @@ instructions: |
   Extract each method or document the guide endorses or says the NRC staff finds acceptable as an AcceptedMethod,
   using its printed identifier as the code (for example NEI 18-04).
 example: |
-  Passage ML17325A611@rev0#p111.2 holds a row of the MHTGR-DC table, "16 | Containment design.", followed by the
+  Passage ML17325A611@rev0#p111.4 holds a row of the MHTGR-DC table, "16 | Containment design.", followed by the
   criterion's text. It becomes one Requirement:
     code: MHTGR-DC 16
     quote: A reactor functional containment, consisting of multiple barriers internal and/or external to the reactor and its cooling system, shall be provided to control the release of radioactivity to the environment and to ensure that the functional containment design conditions important to safety are not exceeded for as long as postulated accident conditions require.

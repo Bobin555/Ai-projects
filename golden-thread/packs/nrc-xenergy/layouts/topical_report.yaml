@@ -8,7 +8,7 @@ instructions: |
   available = no). X-energy's criteria tables put each item in labelled cells ("Xe100 PDC", "Position", "Basis",
   "Source"); the table text joins cells with " | ".
 example: |
-  Passage ML24047A310@rev3#p34.2 is X-energy's table for PDC 10. Its "Xe100 PDC" cell becomes one Requirement:
+  Passage ML24047A310@rev3#p34.1 is X-energy's table for PDC 10. Its "Xe100 PDC" cell becomes one Requirement:
     code: PDC 10
     quote: The reactor system and associated heat removal, control, and protection systems shall be designed with appropriate margin to ensure that specified acceptable system radionuclide release design limits are not exceeded during any condition of normal operation, including the effects of anticipated operational occurrences.
     text: The reactor system and associated heat removal, control, and protection systems shall be designed with appropriate margin to ensure that specified acceptable system radionuclide release design limits are not exceeded during any condition of normal operation, including the effects of anticipated operational occurrences.
