@@ -40,6 +40,12 @@ class Lines:
 
 
 @dataclass(frozen=True)
+class Header:
+    """Text drawn at the top of the page, like a running header."""
+    text: str
+
+
+@dataclass(frozen=True)
 class Footer:
     """Text drawn at the bottom of the page, like a page number."""
     text: str
@@ -51,7 +57,7 @@ class Picture:
     pass
 
 
-Block = Heading | Para | Table | ImageOnly | Lines | Footer | Picture
+Block = Heading | Para | Table | ImageOnly | Lines | Header | Footer | Picture
 
 
 def make_pdf(path: Path, pages: list[list[Block]]) -> None:
@@ -64,6 +70,10 @@ def make_pdf(path: Path, pages: list[list[Block]]) -> None:
             if isinstance(block, Footer):
                 c.setFont(FONT, SIZE)
                 c.drawString(LEFT, 40, block.text)
+                continue
+            if isinstance(block, Header):
+                c.setFont(FONT, SIZE)
+                c.drawString(LEFT, height - 30, block.text)
                 continue
             if isinstance(block, Picture):
                 from PIL import Image

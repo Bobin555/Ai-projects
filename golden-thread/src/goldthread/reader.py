@@ -16,10 +16,33 @@ MAX_HEADING_CHARS = 100
 GAP_FACTOR = 0.6  # a gap larger than this many median line heights starts a new block
 SCANNED_MAX_CHARS = 200  # a page this short that is mostly image is treated as scanned
 SCANNED_MIN_IMAGE_SHARE = 0.5
+BAND_SHARE = 0.07  # running headers and footers sit in the top and bottom 7% of a page
+RUNNING_MIN_PAGES = 3  # a band line repeated on this many pages is a running header or footer
 
 
 def address_of(doc_id: str, revision: str, page: int, n: int) -> str:
     return f"{doc_id}@{revision}#p{page}.{n}"
+
+
+def running_line_key(text: str) -> str:
+    """Digits masked and short parenthesised designators removed, so "page 31" and "50.34(b)(2)" vary freely."""
+    masked = re.sub(r"\d+", "#", text.lower())
+    masked = re.sub(r"\((?:[a-z]{1,4}|#)\)", "", masked)
+    return " ".join(masked.split())
+
+
+def _in_band(line: "_Line", height: float) -> bool:
+    return line.top < BAND_SHARE * height or line.bottom > (1 - BAND_SHARE) * height
+
+
+def _running_keys(pdf) -> set[str]:
+    """Keys of band lines that repeat on at least RUNNING_MIN_PAGES pages: running headers and footers."""
+    pages_with: dict[str, int] = {}
+    for page in pdf.pages:
+        keys = {running_line_key(ln.text) for ln in _lines(page) if _in_band(ln, page.height)}
+        for key in keys - {""}:
+            pages_with[key] = pages_with.get(key, 0) + 1
+    return {key for key, n in pages_with.items() if n >= RUNNING_MIN_PAGES}
 
 
 def heading_depth(line: str) -> int | None:
@@ -70,6 +93,7 @@ def read_pdf(path: Path, entry: DocumentEntry, withheld_patterns: Sequence[str] 
         return " > ".join(text for _, text in stack)
 
     with pdfplumber.open(path) as pdf:
+        running = _running_keys(pdf)
         for page_no, page in enumerate(pdf.pages, start=1):
             if not page.chars:
                 passages.append(Passage(address_of(entry.doc_id, entry.revision, page_no, 1),
@@ -83,7 +107,8 @@ def read_pdf(path: Path, entry: DocumentEntry, withheld_patterns: Sequence[str] 
                 text = "\n".join(" | ".join((cell or "").strip() for cell in row) for row in rows)
                 events.append((table.bbox[1], "table", text))
                 text_page = text_page.outside_bbox(table.bbox)
-            lines = _lines(text_page)
+            lines = [ln for ln in _lines(text_page)
+                     if not (_in_band(ln, page.height) and running_line_key(ln.text) in running)]
             heights = [ln.bottom - ln.top for ln in lines]
             gap_limit = GAP_FACTOR * (median(heights) if heights else 10.0)
             body_size = median([ln.size for ln in lines]) if lines else 0.0
