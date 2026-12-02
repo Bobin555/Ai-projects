@@ -11,7 +11,8 @@ NRC documents for X-energy. Running it on those documents showed where search an
 regulatory text.
 
 Phase 1b has two aims. First, fix those shortfalls. Second, see the golden thread traced on a real UK GDA, the kind
-of case the user works on. The first paid run will use that GDA pack instead of the NRC pack.
+of case the user works on. The first model run will use that GDA pack instead of the NRC pack. It will be done by
+this Claude Code session rather than the API (the user's choice, 2026-12-02), so it needs no API key.
 
 The case is Rolls-Royce SMR, topic electrical power (the user's choice, 2026-12-02). It is the topic with the whole
 regulatory cycle published:
@@ -52,8 +53,11 @@ evidence", through claims, arguments and evidence (CAE) and E3S requirements.
   layouts, aliases, rules, answer format, `outside.md` and about 20 draft test questions.
 - **G8 — One monthly budget.** All packs under one data root share one spend ledger, so the monthly limit covers
   all packs together, not each pack separately.
-- **G9 — First paid run** on rrsmr-gda: extract, review sheet, trace, check, test. It needs the user's go and an API
-  key entered through the secure form.
+- **G9 — First model run** on rrsmr-gda, done by the session: extract, review sheet, trace, check, test. No API key
+  is needed; the run counts against the user's Claude plan.
+- **G10 — Session connector.** For each model call, the engine writes a request file. The Claude Code session writes
+  the response. The engine then imports and verifies it, with the same parsing, quote checks, flags and audit as an
+  API response.
 
 ## 3. Non-goals
 
@@ -83,6 +87,11 @@ evidence", through claims, arguments and evidence (CAE) and E3S requirements.
 - The quote verifier stays deterministic and works on stored passage text, as now.
 - Addresses stay `doc_id@revision#locator`. PDF locators stay `p<page>.<n>`.
 - Budget guard rules and defaults are unchanged apart from G8.
+- **Session runs and privacy.** The session runs in Anthropic's cloud, as the API does, so offline and sensitive
+  packs refuse the session provider exactly as they refuse the API.
+- **Session runs and cost.** Session calls have no per-token cost. They are logged in the ledger at zero cost, with
+  token estimates for information, and the budget limits don't apply to them. They count against the user's Claude
+  plan usage instead, so a whole pack may take more than one session.
 - Documents and everything derived from them stay in the git-ignored data folder.
 - ONR material may be quoted under the Open Government Licence v3.0 with the acknowledgement "Contains public sector
   information published by the Office for Nuclear Regulation and licensed under the Open Government Licence v3.0."
@@ -99,6 +108,15 @@ evidence", through claims, arguments and evidence (CAE) and E3S requirements.
   open or closed, nor actions, responses and closures. That cycle is why electrical power was chosen.
 
 The user chose the topic and handed over how to build it. Claude chose A.
+
+Running the model steps without an API key (the user asked, 2026-12-02). Three options were considered:
+- **This Claude Code session does the model's work.** Chosen by the user. No key and no per-token bill; it is
+  slower, and it is only for public packs.
+- **Claude Code's command line (`claude -p`) on the user's computer, under the user's login.** Runs unattended
+  without a key, within the plan's usage limits. A later option.
+- **A local model.** Free and private, but extracts less well. Kept as the plan for sensitive documents.
+
+The API connector stays, for later unattended runs.
 
 ## 7. Design
 
@@ -189,7 +207,8 @@ The user chose the topic and handed over how to build it. Claude chose A.
 
 **pack.yaml**
 - name `rrsmr-gda`, sensitivity public, offline false, `source_dir` null.
-- Models as nrc-xenergy: claude-opus-5-5; extract at low effort, answer high, judge low.
+- Models: `session` for extract, answer and judge (G9). To move to the API later, set `claude` and claude-opus-5-5,
+  with the same efforts as nrc-xenergy (extract low, answer high, judge low).
 - Budget: $20 per run, $150 per month (shared across packs, see G8).
 - Withheld patterns are set after inspecting the ingested documents. The E3S chapters print plant system codes in
   square brackets ("[BD_]", "[MK]"); those are not redactions and must not match.
@@ -296,34 +315,61 @@ asks the model to map claims to principles (see the anti-goals).
 **tests.csv.** About 20 draft questions, at least 5 that the documents don't answer. Each is written from ingested
 passages and checked with `goldthread search`. All stay draft until the user approves them.
 
-### 7.6 First paid run (G9)
+### 7.6 Session connector (G10)
 
-- Before asking, the builder estimates chunks, tokens and cost for the whole pack. It is expected to be well under the
-  $20 run limit: about 500 pages, mostly the SAPs.
+- **Provider.** `session` is a provider in `pack.yaml`, set per job (extract, answer, judge), like `claude`.
+- **Requests.** Each model call writes `data/<pack>/exchange/<run_id>/<call id>.request.json`. The file holds:
+  - the job, the system prompt and the user text;
+  - for answers, the passages, each with its address, title and text;
+  - for structured jobs, the JSON schema;
+  - the response format expected back.
+- **Responses.** The session answers a request by writing `<call id>.response.json` beside it, holding:
+  - for structured jobs, the JSON object the schema describes;
+  - for answers, text blocks, each with its citations (address and exact quote), or the NOT_FOUND reply;
+  - in both cases, a stop reason and `served_by`: the model running the session.
+- **Waiting.** A call whose response doesn't exist yet is "waiting":
+  - `extract` and `test` write requests for every pending item, then stop cleanly, list what is waiting and give the
+    `--resume RUN_ID` command, as a budget stop does.
+  - `ask` writes its request and stops. Running the same `ask` again imports the answer once its response exists.
+  - Waiting gets an exit code of its own (4), separate from errors (1) and budget stops (3).
+- **Importing.** Imported responses go through the same code paths as API responses. Records and audit lines name
+  the session's model as `served_by`.
+- **Grading.** `test` skips the judge in session runs: the same model would be grading its own answers. Results say
+  "not judged". The pass thresholds (retrieval, not-found accuracy, quote integrity) never used the judge.
+- **Where files live.** Requests and responses contain document text, so they stay in the git-ignored data folder.
+
+### 7.7 First model run (G9)
+
+- **Before starting,** the builder counts the requests the pack needs (one per extraction chunk) and tells the user
+  roughly how many sessions it may take. The pack is about 500 pages, mostly the SAPs.
 - Run order:
   1. `extract`.
   2. `review-export`: the user reviews a sample of records.
   3. `trace EES.1` and `trace RO-RRSMR-004`.
   4. `check`.
   5. `test`, where only approved questions count.
-- The user's go and the API key (through the secure form) are needed before any paid call.
+- No API key is needed. The API connector stays for later unattended runs; switching a job back to `claude` in
+  `pack.yaml` brings the budget guard back into play.
 
-### 7.7 Documentation
+### 7.8 Documentation
 
 The README covers Word documents, layout settings for CFR structure, table-label rules in `pack.yaml`, the shared
-ledger and the rrsmr-gda pack.
+ledger, the session provider (how to answer requests and resume) and the rrsmr-gda pack.
 
 ## 8. Decided
 
 - Topic: electrical power (user, 2026-12-02).
-- Order: fixes, then the Word reader, then the pack, then the paid run (user, 2026-12-02).
-- The first paid run uses rrsmr-gda, not nrc-xenergy (user, 2026-12-02).
+- Order: fixes, then the Word reader, then the pack, then the first model run (user, 2026-12-02).
+- The first model run uses rrsmr-gda, not nrc-xenergy (user, 2026-12-02).
+- This Claude Code session does the model's work for that run, with no API key (user, 2026-12-02).
 - Claude's calls (the user handed over the how):
   - approach A;
   - links only where the documents print them;
   - no Rolls-Royce SMR text in git;
   - ONR examples with the licence acknowledgement;
-  - one shared monthly budget (G8).
+  - one shared monthly budget (G8);
+  - no judge in session runs;
+  - exit code 4 for waiting.
 
 ## 9. Left to the builder
 
@@ -334,3 +380,5 @@ ledger and the rrsmr-gda pack.
 - How the full-text query applies filters and scope.
 - Layout instructions, the full alias list, withheld patterns and test questions.
 - Revision tokens and URLs in the register, confirmed from the documents.
+- The exact request and response file formats, and how call ids are formed. They must be stable, so that re-running
+  a command finds the responses already written.
