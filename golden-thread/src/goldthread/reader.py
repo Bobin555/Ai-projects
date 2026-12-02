@@ -11,7 +11,7 @@ import pdfplumber
 
 from goldthread.core import DocumentEntry, Passage, TableLabelRule
 
-HEADING_RE = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+(\S)")
+HEADING_RE = re.compile(r"^(\d{1,3}(?:\.\d+)*)\.?\s+(\S)")  # a 4-digit number is a year, not a section
 MAX_HEADING_CHARS = 100
 GAP_FACTOR = 0.6  # a gap larger than this many median line heights starts a new block
 SCANNED_MAX_CHARS = 200  # a page this short that is mostly image is treated as scanned

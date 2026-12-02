@@ -2,7 +2,7 @@ import re
 
 from conftest import entry_of, pdf_path
 from goldthread.core import Passage
-from goldthread.reader import address_of, read_pdf
+from goldthread.reader import address_of, heading_depth, read_pdf
 
 
 def test_address_format():
@@ -42,3 +42,9 @@ def test_withheld_marker_passage(synthetic_pack):  # Review Focus 4
 def test_passage_numbers_count_per_page(rg1):
     for page in {p.page for p in rg1}:
         assert [p.n for p in rg1 if p.page == page] == list(range(1, 1 + sum(p.page == page for p in rg1)))
+
+
+def test_a_year_is_not_a_section_number():
+    # the SAPs' title page prints "2014 EDITION, REVISION 1 (JANUARY 2020)", which headed every later passage
+    assert heading_depth("2014 EDITION, REVISION 1 (JANUARY 2020)") is None
+    assert heading_depth("12 Electrical Power") == 1 and heading_depth("8.1.2 Off-site Power") == 3
