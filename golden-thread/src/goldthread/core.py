@@ -104,6 +104,14 @@ class RecordSchema:
 
 
 @dataclass(frozen=True)
+class TableLabelRule:
+    """Label table rows numbered only by a bare number: a header whose first cell is `first_header`, and a second
+    header cell matching `label_from` whose one group names the set (e.g. "MHTGR-DC Title and Content" -> MHTGR-DC)."""
+    first_header: str
+    label_from: str
+
+
+@dataclass(frozen=True)
 class LayoutRecipe:
     layout: str
     looks_for: tuple[str, ...]

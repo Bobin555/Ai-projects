@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from goldthread.config import Pack
-from goldthread.core import DocumentEntry
+from goldthread.core import DocumentEntry, TableLabelRule
 from goldthread.reader import read_pdf
 from goldthread.store import Store
 
@@ -25,12 +25,13 @@ class ReadSettings:
     withheld_patterns: tuple[str, ...] = ()
     structure: str = ""
     citation_prefix: str = ""
+    table_labels: tuple[TableLabelRule, ...] = ()
 
 
 def read_settings(pack: Pack, entry: DocumentEntry) -> ReadSettings:
     recipe = pack.layouts.get(entry.layout)
     return ReadSettings(tuple(pack.withheld_patterns), recipe.structure if recipe else "",
-                        recipe.citation_prefix if recipe else "")
+                        recipe.citation_prefix if recipe else "", tuple(pack.table_labels))
 
 
 def source_path(pack: Pack, entry: DocumentEntry) -> Path:
@@ -60,7 +61,7 @@ def ingest_pack(pack: Pack, store: Store) -> IngestReport:
         try:
             settings = read_settings(pack, entry)
             passages = read_pdf(path, entry, settings.withheld_patterns, structure=settings.structure,
-                                citation_prefix=settings.citation_prefix)
+                                citation_prefix=settings.citation_prefix, table_labels=settings.table_labels)
         except Exception as exc:  # a damaged or non-PDF file must not stop the other documents
             report.skipped.append(f"{entry.key}: unreadable PDF ({type(exc).__name__}: {exc})")
             continue

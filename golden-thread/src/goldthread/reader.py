@@ -9,7 +9,7 @@ from typing import Sequence
 
 import pdfplumber
 
-from goldthread.core import DocumentEntry, Passage
+from goldthread.core import DocumentEntry, Passage, TableLabelRule
 
 HEADING_RE = re.compile(r"^(\d+(?:\.\d+)*)\.?\s+(\S)")
 MAX_HEADING_CHARS = 100
@@ -67,6 +67,52 @@ def cfr_level(token: str, current_letter: str | None) -> int:
     return 1
 
 
+def _cells(row) -> list[str]:
+    return [(cell or "").strip() for cell in row]
+
+
+def _row_text(rows) -> str:
+    return "\n".join(" | ".join(_cells(row)) for row in rows)
+
+
+def table_groups(rows, rules: Sequence[TableLabelRule], carry: dict[int, str]) -> list[tuple[str | None, list]]:
+    """Split a table into (label, rows) groups. Rows numbered only by a bare first cell under a matching header get
+    a label such as "MHTGR-DC 16"; rows with an empty first cell continue the labelled row above them, including the
+    last labelled row of the previous page (kept in `carry` per rule)."""
+    for index, rule in enumerate(rules):
+        for h, row in enumerate(rows[:3]):
+            cells = _cells(row)
+            if len(cells) < 2 or cells[0].lower() != rule.first_header.strip().lower():
+                continue
+            match = re.match(rule.label_from, " ".join(cells[1].split()))
+            if not match:
+                continue
+            set_name = match.group(1)
+            groups: list[tuple[str | None, list]] = [(None, list(rows[:h + 1]))]
+            current: tuple[str, list] | None = None
+            for body in rows[h + 1:]:
+                first = _cells(body)[0] if body else ""
+                if re.fullmatch(r"\d+", first):
+                    if current:
+                        groups.append(current)
+                    current = (f"{set_name} {first}", [body])
+                elif not first and (current or carry.get(index)):
+                    current = current or (carry[index], [])
+                    current[1].append(body)
+                else:
+                    if current:
+                        groups.append(current)
+                        current = None
+                    groups.append((None, [body]))
+            if current:
+                groups.append(current)
+            labelled = [label for label, _ in groups if label]
+            if labelled:
+                carry[index] = labelled[-1]
+            return groups
+    return [(None, list(rows))]
+
+
 def heading_depth(line: str) -> int | None:
     """Depth of a line that looks like a numbered heading, or None.
 
@@ -107,13 +153,14 @@ def _is_scanned(page) -> bool:
 
 
 def read_pdf(path: Path, entry: DocumentEntry, withheld_patterns: Sequence[str] = (), *, structure: str = "",
-             citation_prefix: str = "") -> list[Passage]:
+             citation_prefix: str = "", table_labels: Sequence[TableLabelRule] = ()) -> list[Passage]:
     """Passages of a PDF. With structure "cfr", each paragraph's heading is its full citation, e.g.
     "10 CFR 50.34(a)(4)", instead of a numbered-heading path."""
     patterns = [re.compile(p, re.DOTALL) for p in withheld_patterns]
     stack: list[tuple[int, str]] = []  # heading path as (depth, text)
     passages: list[Passage] = []
     cfr = {"section": "", "designators": [], "letter": None}
+    carry: dict[int, str] = {}  # last row label per table-label rule, for rows continuing on the next page
 
     def heading_path() -> str:
         if structure == "cfr":
@@ -149,9 +196,9 @@ def read_pdf(path: Path, entry: DocumentEntry, withheld_patterns: Sequence[str] 
             events: list[tuple[float, str, object]] = []  # (top, kind, payload)
             text_page = page
             for table in page.find_tables():
-                rows = table.extract()
-                text = "\n".join(" | ".join((cell or "").strip() for cell in row) for row in rows)
-                events.append((table.bbox[1], "table", text))
+                for label, rows in table_groups(table.extract(), table_labels, carry):
+                    if rows:
+                        events.append((table.bbox[1], "table", (label, _row_text(rows))))
                 text_page = text_page.outside_bbox(table.bbox)
             lines = [ln for ln in _lines(text_page)
                      if not (_in_band(ln, page.height) and running_line_key(ln.text) in running)]
@@ -172,7 +219,10 @@ def read_pdf(path: Path, entry: DocumentEntry, withheld_patterns: Sequence[str] 
             items: list[list[str]] = []  # [kind, heading, text]
             for _, kind, payload in events:
                 if kind == "table":
-                    items.append(["table", heading_path(), payload])
+                    label, text = payload
+                    path_now = heading_path()
+                    heading = (f"{path_now} > {label}" if path_now else label) if label else path_now
+                    items.append(["table", heading, text])
                     continue
                 block: list[_Line] = payload
                 first = block[0]

@@ -23,6 +23,7 @@ from goldthread.core import (
     ModelSpec,
     RecordSchema,
     RecordType,
+    TableLabelRule,
 )
 
 
@@ -62,6 +63,7 @@ class Pack:
     tests: tuple[EvalCase, ...]
     root: Path
     data_dir: Path
+    table_labels: tuple[TableLabelRule, ...] = ()
 
 
 def load_pack(root: Path, data_root: Path | None = None) -> Pack:
@@ -97,6 +99,7 @@ def load_pack(root: Path, data_root: Path | None = None) -> Pack:
         except re.error as exc:
             raise PackError(f"invalid withheld pattern {pattern!r}: {exc}") from exc
     source_dir = meta.get("source_dir")
+    table_labels = _parse_table_labels(meta.get("table_labels") or [])
     schema = _parse_schema(_load_yaml(root / "records.yaml"))
 
     if data_root is None:
@@ -121,6 +124,7 @@ def load_pack(root: Path, data_root: Path | None = None) -> Pack:
         tests=_parse_tests(root / "tests.csv"),
         root=root,
         data_dir=Path(data_root) / name,
+        table_labels=table_labels,
     )
 
 
@@ -192,6 +196,22 @@ def _parse_models(raw: Any, offline: bool) -> dict[str, ModelSpec]:
             raise PackError(f"offline pack cannot use hosted provider '{model.provider}' for job '{job}'")
         models[job] = model
     return models
+
+
+def _parse_table_labels(raw: Any) -> tuple[TableLabelRule, ...]:
+    rules = []
+    for spec in raw if isinstance(raw, list) else []:
+        try:
+            rule = TableLabelRule(str(spec["first_header"]), str(spec["label_from"]))
+            groups = re.compile(rule.label_from).groups
+        except (KeyError, TypeError) as exc:
+            raise PackError(f"pack.yaml: table_labels needs first_header and label_from: {exc}") from exc
+        except re.error as exc:
+            raise PackError(f"pack.yaml: table_labels: invalid label_from {spec['label_from']!r}: {exc}") from exc
+        if groups != 1:
+            raise PackError(f"pack.yaml: table_labels: label_from {rule.label_from!r} must have exactly one group")
+        rules.append(rule)
+    return tuple(rules)
 
 
 def _parse_budget(raw: Any) -> Budget:

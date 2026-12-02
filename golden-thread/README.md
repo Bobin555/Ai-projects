@@ -24,6 +24,17 @@ A layout can tell the reader to follow a document's own numbering. With `structu
 "10 CFR 50.34(a)(4)"), so a question that cites a paragraph finds it. Lines repeated at the top or bottom of at least
 three pages (running headers and footers) are dropped from every PDF.
 
+`pack.yaml` can also label table rows that are numbered only by a bare number, as in RG 1.232's criteria tables:
+
+```yaml
+table_labels:
+  - {first_header: Criterion, label_from: '^(\S+) Title and Content$'}
+```
+
+Under a header row "Criterion | MHTGR-DC Title and Content", the row "16 | Containment design." becomes its own passage
+headed "MHTGR-DC 16", with its text unchanged, so a question about MHTGR-DC 16 finds it. A row with an empty first cell
+continues the labelled row above it, also across a page break.
+
 ## Commands
 
 All commands take `--pack PATH` (and optionally `--data-root PATH`).
