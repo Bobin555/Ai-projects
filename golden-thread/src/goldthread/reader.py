@@ -45,23 +45,33 @@ def _running_keys(pdf) -> set[str]:
     return {key for key, n in pages_with.items() if n >= RUNNING_MIN_PAGES}
 
 
-CFR_SECTION_RE = re.compile(r"^§\s*(\d+\.\d+)\s")
-CFR_DESIGNATORS_RE = re.compile(r"^((?:\([A-Za-z0-9]{1,5}\))+)\s")
+CFR_SECTION_RE = re.compile(r"^§\s*(\d+\.\d+[a-z]?)\s")
+CFR_DESIGNATORS_RE = re.compile(r"^((?:\([A-Za-z0-9]{1,5}\))+)(?:\s|$)")
 _ROMAN_RE = re.compile(r"^(?=[ivxlc]+$)c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})$")
+
+
+def _next_letter(letter: str | None) -> str | None:
+    """The letter after this one in the CFR's sequence a … z, aa, bb … zz; None for anything else."""
+    if not letter or not (letter.isalpha() and letter.islower()) or len(set(letter)) != 1:
+        return None
+    if letter[0] == "z":
+        return "a" * (len(letter) + 1)
+    return chr(ord(letter[0]) + 1) * len(letter)
 
 
 def cfr_level(token: str, current_letter: str | None) -> int:
     """Level of a CFR paragraph designator: (a) 1, (1) 2, (i) 3, (A) 4.
 
-    A single letter that is also a roman numeral (i, v, x, l, c) is a letter when it follows the current letter,
-    or when there is no current letter yet; otherwise it is a roman numeral.
+    A token that is also a roman numeral (i, v, x, cc, ii …) is a letter when it is the next letter after the
+    current one (the letters run a … z, then aa, bb …), or, for a single letter, when there is no current letter
+    yet; otherwise it is a roman numeral.
     """
     if token.isdigit():
         return 2
     if token.isupper():
         return 4
     if _ROMAN_RE.match(token):
-        if len(token) == 1 and (current_letter is None or ord(token) == ord(current_letter) + 1):
+        if (current_letter is None and len(token) == 1) or token == _next_letter(current_letter):
             return 1
         return 3
     return 1

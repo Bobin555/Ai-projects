@@ -44,6 +44,33 @@ def test_letter_or_roman():
     assert cfr_level("4", "a") == 2 and cfr_level("A", "a") == 4 and cfr_level("v", "u") == 1
 
 
+def test_doubled_letters_continue_the_letter_sequence():
+    # 10 CFR 50 runs past (z) with (aa), (bb), ...: a roman (i) under (bb)(1) is not a letter, (cc) after (bb) is
+    assert cfr_level("i", "bb") == 3 and cfr_level("cc", "bb") == 1 and cfr_level("ii", "hh") == 1
+    assert cfr_level("aa", "z") == 1 and cfr_level("ii", "i") == 3
+
+
+def test_doubled_letter_paragraphs_carry_their_citation(tmp_path):
+    path = tmp_path / "cfr.pdf"
+    make_pdf(path, [[Para("§ 50.36 Technical specifications."), Para("(z) The last single letter."),
+                     Para("(aa) The first doubled letter."), Para("(bb) The second doubled letter."),
+                     Para("(1) A numbered item."), Para("(i) A roman item."), Para("(cc) The third doubled letter.")]])
+    ps = read_pdf(path, ENTRY, structure="cfr", citation_prefix="10 CFR")
+    assert heading_of(ps, "(i) A roman") == "10 CFR 50.36(bb)(1)(i)"
+    assert heading_of(ps, "(cc) The third") == "10 CFR 50.36(cc)"
+
+def test_lettered_sections_and_lone_designators(tmp_path):
+    # real 10 CFR 50: "§ 50.55a Codes and standards." is a section of its own, and "(cc)" can stand alone on a line
+    path = tmp_path / "cfr.pdf"
+    make_pdf(path, [[Para("§ 50.54 Conditions of licenses."), Para("(bb) For nuclear power reactors."), Para("(cc)"),
+                     Para("(1) Each licensee shall notify the Regional Administrator."),
+                     Para("§ 50.55a Codes and standards."),
+                     Para("(a) Documents approved for incorporation by reference.")]])
+    ps = read_pdf(path, ENTRY, structure="cfr", citation_prefix="10 CFR")
+    assert heading_of(ps, "(1) Each licensee") == "10 CFR 50.54(cc)(1)"
+    assert heading_of(ps, "(a) Documents") == "10 CFR 50.55a(a)"
+    assert any(p.kind == "heading" and p.heading == "10 CFR 50.55a" for p in ps)
+
 def test_citation_question_finds_the_paragraph(tmp_path):
     store = Store(tmp_path / "s.sqlite3")
     store.upsert_document(ENTRY)
