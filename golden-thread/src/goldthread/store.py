@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from pathlib import Path
-from typing import Mapping, Sequence
+from typing import Collection, Mapping, Sequence
 
 from goldthread.core import DocumentEntry, Link, Passage, Record
 
@@ -94,14 +94,26 @@ class Store:
             (doc_id, revision)).fetchall()
         return [Passage(*r) for r in rows]
 
-    def fts_search(self, match_expr: str, include_superseded: bool, limit: int) -> list[tuple[Passage, float]]:
+    def fts_search(self, match_expr: str, include_superseded: bool, limit: int, scope_docs: Collection[str] = (),
+                   filter_expr: str = "") -> list[tuple[Passage, float]]:
+        """Best keyword matches first. With scope_docs and/or filter_expr, only passages of those documents or
+        passages matching filter_expr are candidates, so the limit can't be used up by passages that fail them."""
+        where = ["passages_fts MATCH ?", "(? OR d.status = 'issued')"]
+        args: list = [match_expr, 1 if include_superseded else 0]
+        either = []
+        if scope_docs:
+            either.append(f"p.doc_id IN ({', '.join('?' for _ in scope_docs)})")
+            args += sorted(scope_docs)
+        if filter_expr:
+            either.append("p.rowid IN (SELECT rowid FROM passages_fts WHERE passages_fts MATCH ?)")
+            args.append(filter_expr)
+        if either:
+            where.append("(" + " OR ".join(either) + ")")
         rows = self.db.execute(
             f"SELECT {_PASSAGE_COLS}, bm25(passages_fts) AS score "
             "FROM passages_fts JOIN passages p ON p.rowid = passages_fts.rowid "
             "JOIN documents d ON d.doc_id = p.doc_id AND d.revision = p.revision "
-            "WHERE passages_fts MATCH ? AND (? OR d.status = 'issued') "
-            "ORDER BY score LIMIT ?",
-            (match_expr, 1 if include_superseded else 0, limit)).fetchall()
+            f"WHERE {' AND '.join(where)} ORDER BY score LIMIT ?", (*args, limit)).fetchall()
         return [(Passage(*r[:8]), r[8]) for r in rows]
 
     # --- records --------------------------------------------------------------

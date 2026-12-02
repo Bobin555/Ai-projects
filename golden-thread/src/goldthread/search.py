@@ -1,8 +1,10 @@
 """Keyword search with aliases and exact identifiers."""
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
+from typing import Collection
 
 from goldthread.aliases import AliasTable, normalise_term
 from goldthread.core import Passage
@@ -18,6 +20,8 @@ why will with would you your yours shall must may might said say says tell show 
 """.split())
 
 _IDENTIFIER_RES = (re.compile(r"\d+(?:\.\d+)+(?:\([a-z0-9]+\))*"), re.compile(r"\bML\d{5}[A-Z]\d{3}\b"))
+SCOPE_SHARE = 0.5  # at least this share of results comes from documents a question names, when they match
+_NUMBERED = re.compile(r"\d(?:\([a-z0-9]+\))*\s*$", re.IGNORECASE)  # "PDC 10", "RG 1.232", "10 CFR 50.34(a)"
 _TOKEN = re.compile(r"[A-Za-z0-9]+")
 _WORD = re.compile(r"[A-Za-z]{3,}")
 
@@ -45,14 +49,26 @@ def _bounded(term: str) -> re.Pattern[str]:
 
 
 def _filters(question: str, aliases: AliasTable) -> list[str]:
-    """Terms a passage must contain: exact identifiers, and numbered alias groups (PDC 10, RG 1.232). Acronym groups
-    such as SE or PDC widen the keyword search but never filter, or "PDC 16" would pass for a "PDC 10" question."""
+    """Terms a passage must contain: exact identifiers, and alias groups whose name ends in a number (PDC 10,
+    RG 1.232). Acronym groups (SE, PDC) and titles (even "Xe-100 … Topical Report") widen the search but never
+    filter: an acronym filter let "PDC 16" through for "PDC 10", and a document rarely repeats its own title."""
     terms = find_identifiers(question)
     for canon in aliases.find(question):
-        variants = aliases.variants(canon)
-        if any(ch.isdigit() for v in variants for ch in v):
-            terms.extend(variants)
+        if _NUMBERED.search(canon.strip()):
+            terms.extend(aliases.variants(canon))
     return terms
+
+
+def named_documents(question: str, aliases: AliasTable, doc_ids: Collection[str]) -> set[str]:
+    """Documents the question names: by doc id, or through an alias group that lists the doc id as a variant."""
+    norm = normalise_term(question)
+    named = {d for d in doc_ids if _bounded(d).search(norm)}
+    by_norm = {normalise_term(d): d for d in doc_ids}
+    for canon in aliases.find(question):
+        for variant in [canon, *aliases.variants(canon)]:
+            if normalise_term(variant) in by_norm:
+                named.add(by_norm[normalise_term(variant)])
+    return named
 
 
 def build_match_expr(question: str, aliases: AliasTable) -> str:
@@ -76,17 +92,39 @@ def _contains(haystack: str, needle: str) -> bool:
 
 def search(store: Store, aliases: AliasTable, question: str, k: int = 10,
            include_superseded: bool = False) -> list[Hit]:
+    """Up to k passages, best first. Filters (identifiers, numbered aliases) apply inside the query; documents the
+    question names are searched on keywords alone and keep at least SCOPE_SHARE of the results when they match."""
     expr = build_match_expr(question, aliases)
     if not expr:
         return []
     filters = _filters(question, aliases)
-    hits: list[Hit] = []
-    for passage, score in store.fts_search(expr, include_superseded, k * 5):
-        if passage.kind in ("no_text", "heading"):
-            continue
-        if filters and not any(_contains(passage.heading + "\n" + passage.text, f) for f in filters):
-            continue
-        hits.append(Hit(passage, score))
-        if len(hits) == k:
-            break
+    scope = named_documents(question, aliases, {d.doc_id for d in store.documents()})
+    filter_expr = " OR ".join(p for p in dict.fromkeys(_phrase(f) for f in filters) if p != '""')
+    if filters:  # a named document widens a filtered search; it never narrows an unfiltered one
+        general = store.fts_search(expr, include_superseded, k * 5, scope_docs=scope, filter_expr=filter_expr)
+    else:
+        general = store.fts_search(expr, include_superseded, k * 5)
+    scoped = store.fts_search(expr, include_superseded, k * 5, scope_docs=scope) if scope else []
+
+    def usable(p: Passage) -> bool:
+        if p.kind in ("no_text", "heading"):
+            return False
+        if not filters or p.doc_id in scope:
+            return True
+        return any(_contains(p.heading + "\n" + p.text, f) for f in filters)
+
+    seen: set[str] = set()
+    candidates: list[Hit] = []
+    for passage, score in sorted(general + scoped, key=lambda pair: pair[1]):
+        if passage.address not in seen and usable(passage):
+            seen.add(passage.address)
+            candidates.append(Hit(passage, score))
+    hits = candidates[:k]
+    in_scope = [h for h in candidates if h.passage.doc_id in scope]
+    have = [h for h in hits if h.passage.doc_id in scope]
+    need = min(math.ceil(k * SCOPE_SHARE), len(in_scope))
+    if len(have) < need:  # citing passages outscore the named document's own text on keywords
+        extra = [h for h in in_scope if h not in have][: need - len(have)]
+        others = [h for h in hits if h.passage.doc_id not in scope]
+        hits = sorted(have + others[: len(others) - len(extra)] + extra, key=lambda h: h.score)
     return hits
